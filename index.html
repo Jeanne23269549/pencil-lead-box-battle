@@ -974,6 +974,15 @@ body{background:#1d110b}
 /* 錢放不下兩種時金幣自動收起，不會壓到登出鈕 */
 @media(max-width:760px){#me>div{min-width:0}#me .mo{flex-wrap:wrap;overflow:hidden;height:1.3em;width:auto!important}#mout{flex:none;min-width:36px;padding:0 3px}}
 body:has(#vs:not([hidden])) #vhint{visibility:hidden}
+/* 電腦版頂列：登入後多了「登出」，五塊要剛好排成一列，標題不可以被擠到 */
+@media(min-width:1101px) and (min-height:481px){
+ .head{gap:8px}#title{flex:none;font-size:clamp(50px,calc((100vw - 840px)*.2),70px)}
+ .hub{flex:none;margin-left:12px}.hub button{padding:5px 12px 6px!important;gap:8px;min-height:44px}.hub button b{font-size:17px!important}.hub u{font-size:15px}
+ #me{flex:none;margin-left:auto;margin-right:0;padding:6px 9px 6px 7px;gap:8px}#mav{width:50px;height:50px}#me>div{flex:none;width:max-content;max-width:112px;min-width:0}#me b{font-size:18px;max-width:112px}#me .mo{display:flex;flex-wrap:wrap;overflow:hidden;height:1.3em;width:auto!important;max-width:112px;gap:9px 8px;align-content:flex-start;font-size:15px}#me #purse{font-size:15px}#mout{flex:none;min-width:42px;padding:0 5px;font-size:15px}
+ .head .mode{flex:none;gap:0 1px;margin-left:0}.head .mode button{padding:0 10px!important;font-size:16px!important;min-width:0;white-space:nowrap;overflow:visible}.head .mode button b{margin-right:4px}#online{padding:0 13px!important}
+}
+@media(min-width:1101px) and (max-width:1340px) and (min-height:481px){.tabs{flex-wrap:nowrap;padding-left:52px}.tabs button{padding:0 14px!important;font-size:20px!important;white-space:nowrap;min-width:0}.tabs .ic{display:none}}
+@media(min-width:901px) and (max-width:1100px) and (min-height:481px){#title{flex:none;font-size:52px!important}.hub{flex:none;margin-left:8px}}
 /* ═════════【手繪】結束 ═════════ */
 </style>
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
