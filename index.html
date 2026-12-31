@@ -2553,7 +2553,7 @@ async function linkRoom(live){
 }
 </script><!-- 【線上對戰】 -->
 <script>
-/* game.js ─ 遊戲主迴圈、3D 繪製、特效、電腦對手、選單與操作 */
+/* game.js ─ 對局流程與其他還沒拆出去的部分 */
 'use strict';
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,coarse=matchMedia('(pointer:coarse)').matches;
 const canUse=i=>{const b=G.b[i];return!!b&&!b.dead&&G.phase==='aim'&&G.turn===i&&!G.paused&&!b.sk&&G.sp[i]>=skillOf(b).cost};
@@ -4309,115 +4309,6 @@ const live={
   for(let i=0;i<4+k*8;i++){const a=R()*TAU,v=rnd(40,220);sparks.push({x:p.x,y:p.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,l:rnd(.2,.4),r:rnd(2,5),c:lite(D.c,.6)})}},
  out(b){b.dead='fall';b.deadT=0;const q=nearest(b.x,b.y,0),d=Math.hypot(b.x-q.x,b.y-q.y)||1,nx=(b.x-q.x)/d,ny=(b.y-q.y)/d,pit=inPit(b.x,b.y)||!!MAP.pits&&look(DOUT,b.x,b.y)>20,sp=Math.hypot(b.vx,b.vy)||1,k=pit?.025:Math.max(sp,170)/sp*.6;b.vx=b.vx*k+nx*(pit?8:90);b.vy=b.vy*k+ny*(pit?8:90);b.w=b.w*.5+rnd(-3,3);b.pit=pit;b.ox=nx;b.oy=ny;closeUp(b);
   {const o=models[b.who][0];b.z=Math.min(0,o.position.y);b.q=o.quaternion.clone()}b.vz=b.tip?20:70;b.kick=0;if(!allies(b,G.b[G.turn])&&G.st)G.st.win=1;b.ax=V3(ny,0,-nx).normalize();if(!b.ax.lengthSq())b.ax.set(1,0,0);b.tw=pit?3.2:7;snd.fall();snd.scatter(.05);spill(b,-nx*380,-ny*380,56);shake=Math.max(shake,12);if(teams())hud()}};
-/* ═════════【巨手】【鴿子】開始：換手時的事件 ═════════
- * 換手時先問 eventStart()：有事件就進入 phase 'event'，演完、大家都停好，才輪到下一位。
- * 全部用固定的物理步數（n）計時；連線時亂數由 OL.dice 產生，演完再和房主對一次答案。 */
-const EV={k:null,n:0,left:3,plan:null,end:0};
-/* 事件中的碰撞：有聲音和特效，但不扣血、不算連擊 */
-const evLive={...live,out(b){keepOn(b)},shock(){},box(J,p){if(J>30){const k=clamp(J/1000,0,.5);snd.clack(k,false);burstAt(p,k)}},
- wall(b,o,J,p){if(o.kind==='pigeon'){if(J>20&&clock-(PG.say||-9)>.5){PG.say=clock;snd.pigeonCoo(0);pops.push({x:o.x,y:o.y,t:0,n:0,w:-1,s:'咕！',c:'#ffffff',f:'"PLB Brush","PLB Kai"',k:.62});spray(p.x,p.y,5,['#ffffff','#d8dde6'],120,{up:160})}}else if(J>40)live.wall(b,o,J*.6,p)}};
-const alive=()=>G.b.filter(b=>!b.dead);
-/* 每次換到下一個人 */
-function passTurn(){G.turn=nextUp(G.turn);if(!eventStart())beginTurn()}
-function eventReset(){
- EV.k=null;EV.end=0;const roll=()=>HAND.gap[0]+(R()*(HAND.gap[1]-HAND.gap[0]+1)|0);EV.left=FEAT.hand?net()?OL.dice(roll):roll():9;
- Object.assign(PG,{o:null,mode:'away',cd:PIGEON.land,walk:null,fly:null,land:null,m:null});
- if(FEAT.pigeon&&MAP.out){const o=PG.o=place('pigeon',-900,-900,0);o.fixed=1;PG.m=pigeonModel();stage.add(PG.m);if(net())OL.all.push(o)}}
-function eventStart(){
- if(!FEAT.hand&&!FEAT.pigeon)return false;
- const ask=()=>{
-  if(MAP.out){if(!FEAT.pigeon||!PG.o)return null;
-   if(PG.mode==='away'){if(--PG.cd>0)return null;const s=pigeonSpot();if(s)return{k:'land',s};PG.cd=1;return null}
-   const w=pigeonPath(false);return w?{k:'walk',w}:null}
-  if(!FEAT.hand||--EV.left>0)return null;EV.left=HAND.gap[0]+(R()*(HAND.gap[1]-HAND.gap[0]+1)|0);return R()<HAND.rate?handPlan():null};
- const P=net()?OL.dice(ask):ask();if(!P)return false;
- if(net())OL.bump();G.phase='event';G.t=0;G.st=null;G.cast=0;acc=0;aim=ai=null;Object.assign(EV,{k:P.k,n:0,plan:P,end:0});
- if(P.k==='land'){PG.land={...P.s,t:0};snd.pigeonCoo(1);turnText('肥鴿來了！','牠會在桌上走來走去')}
- else if(P.k==='walk'){PG.walk=P.w;turnText('肥鴿散步中','被牠頂到會滑開')}
- else{banner('巨手來了！',{flick:'彈指神功：小心桌邊',slap:'隨手拍桌：抓好！',sweep:'撥弄文具：有東西要過來了'}[P.k],HAND.warn*1000+250);$('#banner').classList.add('warn');turnText('巨手來了！','等牠鬧完再繼續');snd.whoosh()}
- skillHud();return true}
-/* 巨手要做什麼：三選一，選不到合適的目標就改成拍桌 */
-function handPlan(){
- const B=alive(),side=(x,y)=>{const d=[x,TW-x,y,TH-y],i=d.indexOf(Math.min(...d));return i},open=()=>{if(NB()>2)return true;buildRoute(G.b[1],true);const ok=route(G.b[0],G.b[1])<2900;RT=null;return ok},slap=()=>{const s=R()*4|0;return{k:'slap',side:s,x:[TW*.1,TW*.9,TW*rnd(.3,.7),TW*rnd(.3,.7)][s],y:[TH*rnd(.35,.65),TH*rnd(.35,.65),TH*.12,TH*.88][s]}},t=R()*3|0;
- if(t===0){ // 彈指神功：靠桌邊的掩體或筆芯盒
-  const L=[...B,...STATICS.filter(o=>!o.fixed&&!OB[o.kind].roll)].sort((p,q)=>look(DALL,p.x,p.y)-look(DALL,q.x,q.y)),T=L[Math.min(R()*2|0,L.length-1)];if(!T)return slap();
-  const a=Math.atan2(TH/2-T.y,TW/2-T.x)+rnd(-.9,.9),d=rnd(...HAND.flick),P={k:'flick',side:side(T.x,T.y),x:T.x,y:T.y,a,d,w:rnd(-9,9)};
-  if(T.who!==undefined)return{...P,who:T.who};
-  for(let k=0;k<14;k++){const l=d*(1-k*.06),t=place(T.kind,T.x+Math.cos(a+k*.2*(k%2?1:-1))*l,T.y+Math.sin(a+k*.2*(k%2?1:-1))*l,T.a+rnd(-1,1));if(!roomFor(t,T))continue;const o=[T.x,T.y,T.a,T.parts];T.x=t.x;T.y=t.y;T.a=t.a;T.parts=t.parts;const ok=open();[T.x,T.y,T.a,T.parts]=o;if(ok)return{...P,o:T,to:t}}
-  return slap()}
- if(t===1)return slap();
- /* 撥弄文具：把橡皮擦或筆推向戰場中央；桌上沒有就從角落多推一塊橡皮擦進來 */
- const pen=STATICS.find(o=>OB[o.kind].roll),er=STATICS.filter(o=>/^eraser/.test(o.kind)&&!o.fixed);let T=pen&&(!er.length||R()<.5)?pen:er[R()*er.length|0],add=0;
- if(T===pen&&pen){const a=Math.atan2(TH/2-T.y,TW/2-T.x);if(Math.hypot(TH/2-T.y,TW/2-T.x)>120)return{k:'sweep',side:side(T.x,T.y),x:T.x,y:T.y,o:T,a,v:rnd(190,300)}}
- if(!T||T===pen){const x=R()<.5?70:TW-70,y=R()<.5?60:TH-60;T=place('eraserS',x,y,R()*TAU);add=1}
- for(let k=0;k<40;k++){const s=70+k*7,t=place(T.kind,TW/2+rnd(-s,s),TH/2+rnd(-s,s)*.7,T.a+rnd(-1.2,1.2));if(!roomFor(t,T))continue;STATICS.push(t);const ok=open();STATICS.pop();if(ok)return{k:'sweep',side:side(T.x,T.y),x:T.x,y:T.y,o:T,to:t,add}}
- return slap()}
-/* 巨手真正碰到桌子的那一刻 */
-function handHit(){
- const P=EV.plan,go=(b,a,d,w)=>{const v=slideV(b,d)/Math.sqrt(b.mass);b.vx+=Math.cos(a)*v;b.vy+=Math.sin(a)*v;b.w+=w;b.kick=1};
- if(P.k==='flick'){if(P.who!==undefined){const b=G.b[P.who];if(!b.dead)go(b,P.a,P.d,P.w)}else shiftTo(P.o,P.to);snd.clack(.9);snd.thud(.6);shake=Math.max(shake,12);spray(P.x,P.y,18,['#fffaf0','#ffdf1f'],320,{up:260});pops.push({x:P.x,y:P.y,t:0,n:0,w:-1,s:'彈！',c:'#ffdf1f',f:'"PLB Brush","PLB Kai"'})}
- else if(P.k==='slap'){const roll=()=>{jolt();return alive().map(b=>[b,R()*TAU,rnd(...HAND.slap),rnd(-5,5)])};for(const[b,a,d,w]of net()?OL.dice(roll):roll()){go(b,a,d,w);b.kick=2.4}
-  snd.giantHandSlam();shake=Math.max(shake,40);ringFx({x:P.x,y:P.y},420);spray(P.x,P.y,46,['#fffaf0','#e4dcc8','#d9d2c4'],420,{r0:8,r1:20,up:520,l:1});pops.push({x:P.x,y:P.y,t:0,n:0,w:-1,s:'碰！',c:'#c93b34',f:'"PLB Brush","PLB Kai"',k:1.4});for(const o of STATICS)o.wob=.22}
- else{const o=P.o;if(P.add){STATICS.push(o);if(net())OL.all.push(o);o.g=obstacleModel(o);stage.add(o.g)}if(P.to)shiftTo(o,P.to,1);else{o.vx=Math.cos(P.a)*P.v;o.vy=Math.sin(P.a)*P.v}
-  snd.burst(900,.7,.45,.5,0,'bandpass',.12);snd.thud(.5);shake=Math.max(shake,8);spray(P.x,P.y,16,['#fffaf0','#e4dcc8'],260,{up:180});pops.push({x:P.x,y:P.y,t:0,n:0,w:-1,s:'唰！',c:'#5fb3cc',f:'"PLB Brush","PLB Kai"'})}
- RT=null}
-function eventTick(dt){
- const hand=EV.k!=='land'&&EV.k!=='walk',hit=Math.round(HAND.warn/STEP);
- if(!EV.end){acc=Math.min(acc+dt,.06);while(acc>=STEP&&!EV.end){acc-=STEP;EV.n++;
-  if(hand&&EV.n===hit)handHit();
-  if(EV.k==='land'&&EV.n===480){const s=EV.plan.s,o=PG.o;pigeonAt(s.x,s.y,s.a);o.gone=0;PG.mode='on';PG.land=null;STATICS=STATICS.concat(o);snd.thud(.25);spray(s.x,s.y,10,['#ffffff','#d8dde6'],150,{up:140})}
-  pigeonStep(STEP,false);step(G.b,STEP,evLive);for(const b of G.b)if(b.vx||b.vy||b.w)keepOn(b);
-  if(EV.n>2400){for(const b of G.b.concat(STATICS.filter(o=>o.im)))b.vx=b.vy=b.w=0;PG.walk=null}
-  if(EV.n>(hand?hit+420:EV.k==='land'?620:60)&&!PG.walk&&!propsMoving()&&G.b.every(b=>b.dead||still(b)))EV.end=1}}
- if(!EV.end)return;if(net()&&!OL.agree())return;
- EV.k=EV.plan=null;EV.end=0;RT=null;$('#banner').classList.remove('warn');beginTurn()}
-
-/* ── 鴿子：撞擊反應、受驚飛走 ── */
-function pigeonHit(b,o,J,p){
- const s=G.st;if(s&&!G.cast&&b.who===G.turn&&s.pw>PIGEON.scare&&J>PIGEON.hit){
-  PG.mode='away';PG.cd=PIGEON.cool+1;PG.walk=null;o.gone=1;STATICS=STATICS.filter(q=>q!==o);RT=null;PG.fly={x:o.x,y:o.y,a:o.a,t:0,d:Math.atan2(o.y-b.y,o.x-b.x)};
-  snd.pigeonCoo(1);snd.pigeonCoo(0);shake=Math.max(shake,14);stop=Math.max(stop,.06);spray(o.x,o.y,lowEnd?30:64,['#ffffff','#f4f7ff','#dfe5ee'],420,{r0:5,r1:13,up:620,l:1.5});burstAt(p,.8);
-  pops.push({x:o.x,y:o.y,t:-.35,n:0,w:-1,s:'咕哇!!',c:'#ffffff',f:'"PLB Brush","PLB Kai"',k:1.45,dy:50});return}
- if(clock-(PG.say||-9)>.35){PG.say=clock;snd.pigeonCoo(0);pops.push({x:o.x,y:o.y,t:0,n:0,w:-1,s:'咕？',c:'#dfe5ee',f:'"PLB Brush","PLB Kai"',k:.62})}}
-/* 俯視看得清楚的肥鴿：身體、會點的頭、會拍的翅膀、會走的腳 */
-function pigeonModel(){
- const G0=new THREE.Group(),part=(f,x,y,z)=>{const k=new Kit(),g=new THREE.Group();f(k);g.add(k.build(M_VC,INK2));g.position.set(x,y,z);G0.add(g);return g};
- const body=part(k=>{k.sp(27,'#98a2b3',-4,0,0,1.42,.98,1.12,18);k.sp(20,'#5fa08c',20,5,0,1.02,1.05,1.12,14);k.sp(14,'#8f6bb0',25,-3,0,.95,.9,1.15,12);k.at(-46,2,0,0,()=>k.rb(38,30,7,6,'#5c6676',0,-3,0,1.4),0,.12);k.at(-60,1,0,0,()=>k.box(7,7.6,30,'#2c323d',0,-3,0),0,.12)},0,34,0);
- const head=part(k=>{k.sp(13,'#717e94',0,0,0,1.08,1.02,1,14);k.bar([10,-1,0],[24,-5,0],3.4,'#3a3f4a',7,1.4);k.sp(3.6,'#ffffff',12,2.5,0,1.1,.7,1.2,8);for(const s of[-1,1]){k.sp(4.3,'#ff8a2a',5,3.5,s*10.4,1,1,.5,10);k.sp(2.1,'#15091f',5.6,3.5,s*12.2,1,1,.5,8)}},32,58,0);
- const wing=s=>part(k=>{k.sp(20,'#aeb7c6',-10,0,s*3,1.75,.3,.72,14);k.at(-14,5.4,s*4,0,()=>{k.box(9,2,25,'#2c323d',-2,0,0);k.box(8,2,22,'#2c323d',-19,0,0)});k.sp(9,'#dfe5ee',-38,-1,s*2,1.7,.3,.7,10)},2,42,s*24);
- const leg=s=>part(k=>{k.bar([0,0,0],[2,-20,0],2.6,'#e0604a',6);for(const a of[-.5,0,.5])k.bar([2,-20,0],[14*Math.cos(a),-21,14*Math.sin(a)],2,'#e0604a',5,1.2);k.bar([2,-20,0],[-6,-21,0],1.8,'#e0604a',5,1.2)},0,22,s*11);
- G0.userData={body,head,wl:wing(-1),wr:wing(1),ll:leg(-1),lr:leg(1)};G0.visible=false;return G0}
-/* 每秒 12 格的頓挫動作：位置、點頭、腳步都卡在格子上 */
-function pigeonDraw(dt){
- const m=PG.m;if(!m)return;const u=m.userData,q=Math.floor(clock*PIGEON.fps)/PIGEON.fps,o=PG.o;let y=0,flap=0,vis=true;
- if(PG.land){PG.land.t+=dt;const k=clamp(PG.land.t/.8,0,1),e=Math.floor(k*10)/10;m.position.set(PG.land.x-Math.cos(PG.land.a)*(1-e)*520,(1-e)**1.6*620,PG.land.y-Math.sin(PG.land.a)*(1-e)*520);m.rotation.y=-PG.land.a;flap=1}
- else if(PG.mode==='on'){if(PG.q!==q||!m.visible){PG.q=q;m.position.set(o.x,0,o.y);m.rotation.y=-o.a}}
- else if(PG.fly){const f=PG.fly;f.t+=dt;const e=Math.floor(f.t*PIGEON.fps)/PIGEON.fps;m.position.set(f.x+Math.cos(f.d)*e*560,e*e*620+e*140,f.y+Math.sin(f.d)*e*560);m.rotation.y=-f.d;flap=1;if(f.t<.5&&R()<.5)spray(f.x+Math.cos(f.d)*e*560,f.y+Math.sin(f.d)*e*560,1,['#ffffff'],80,{z:120,r0:5,r1:9,l:1.1});if(f.t>1.5)PG.fly=null}
- else vis=false;
- m.visible=vis;if(!vis)return;const w=!!PG.walk&&!(PG.walk.wait>0)&&!flap,g=Math.floor(q*PIGEON.fps),idle=!w&&!flap,pk=idle&&Math.sin(q*.9+2)>.35;
- u.wl.rotation.x=flap?(g%2?-1.05:.75):0;u.wr.rotation.x=flap?(g%2?1.05:-.75):0;u.wl.position.y=u.wr.position.y=flap?48:42;
- u.head.position.set(32+(w?(g%2?7:-3):0)+(pk&&g%3?9:0),58+(pk?(g%3?-34:0):0)+(w&&g%2?-2:0),0);u.head.rotation.z=pk&&g%3?-.9:0;u.head.rotation.y=idle&&!pk?[0,.55,.55,0,-.5,-.5][Math.floor(q*1.4)%6]:0;
- u.body.rotation.z=pk&&g%3?-.16:0;u.body.position.y=34+(w&&g%2?2.4:0);u.ll.rotation.z=w?(g%4<2?.6:-.5):flap?1:0;u.lr.rotation.z=w?(g%4<2?-.5:.6):flap?1:0}
-
-/* ── 巨手的畫面：半透明大手影子，粗黑外框＋網點 ── */
-const handArt={};
-function handPic(k){
- if(handArt[k])return handArt[k];const S=640,c=mk(S,S),g=c.getContext('2d');g.translate(S*.42,S/2);g.lineCap=g.lineJoin='round';
- /* 手指朝右：[起點, 關節, 指尖, 粗細] */
- const F={slap:[[[60,-96],[170,-128],[262,-138],54],[[84,-34],[210,-46],[316,-44],58],[[84,30],[206,38],[304,46],56],[[62,90],[166,116],[238,134],46],[[-30,-110],[36,-196],[104,-226],58]],
-  flick:[[[60,-70],[190,-92],[318,-64],58],[[80,-6],[150,30],[80,58],58],[[70,48],[126,86],[56,104],54],[[40,92],[92,126],[26,136],46],[[-30,-104],[60,-150],[150,-104],56]],
-  sweep:[[[60,-86],[176,-96],[280,-84],54],[[84,-28],[214,-28],[322,-18],58],[[84,32],[208,42],[306,54],56],[[62,90],[166,114],[240,132],46],[[-20,-100],[70,-150],[150,-146],54]]}[k];
- const draw=(grow,col)=>{g.strokeStyle=g.fillStyle=col;for(const[a,b,d,w]of F){g.lineWidth=w+grow*2;g.beginPath();g.moveTo(...a);g.quadraticCurveTo(...b,...d);g.stroke()}g.beginPath();g.ellipse(-10,0,118+grow,122+grow,0,0,TAU);g.fill();g.lineWidth=156+grow*2;g.beginPath();g.moveTo(-60,0);g.lineTo(-420,10);g.stroke()};
- g.save();g.translate(14,16);draw(16,'#0d050466');g.restore();draw(13,'#1d110b');draw(0,'#8a5a40');
- const d=mk(S,S),h=d.getContext('2d'),q=PT.rnd(3);for(let i=0;i<430;i++){const x=q()*S,y=q()*S,k=(x+y*1.300)/(S*2.300)+(q()-.5)*.35;PT.daub(h,x,y,(q()-.5)*.9,40+q()*90,8+q()*18,k<.38?[214,160,112]:k<.62?[150,98,72]:[78,44,48],.6,q)} // 【手繪】
- g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-atop';g.globalAlpha=.8;g.drawImage(d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.translate(S*.42,S/2);g.strokeStyle='#1d110b';g.lineWidth=9;for(const y of[-62,0,60]){g.beginPath();g.moveTo(66,y);g.quadraticCurveTo(84,y+2,96,y-4);g.stroke()}
- return handArt[k]=c}
-function handDraw(c){
- if(G.phase!=='event'||!EV.plan||EV.k==='land'||EV.k==='walk')return;const P=EV.plan,t=EV.n*STEP,W=HAND.warn,p=toScreen(P.x,P.y,30),o=toScreen(...[[-400,P.y],[TW+400,P.y],[P.x,-400],[P.x,TH+400]][P.side],30),d=Math.hypot(p.x-o.x,p.y-o.y)||1,ux=(p.x-o.x)/d,uy=(p.y-o.y)/d,S=clamp(Math.min(V.w,V.h)*.82,260,620);
- const q=calm?t:Math.floor(t*12)/12; // 手也用 12 格的頓挫感
- let in0=q<W?.62+.2*Math.min(1,q/W*1.6):1,off=0,rot=0;if(q>=W){const e=q-W;if(P.k==='sweep'){off=clamp(e/.35,0,1)*S*.7;rot=-.35+clamp(e/.35,0,1)*.9}if(e>.32)in0=1-clamp((e-.32)/.4,0,1)*1.1;if(P.k==='flick')rot=e<.1?.35:-.1}else if(P.k==='flick')rot=.25;
- if(in0<=0)return;const L=S*.72*(1-in0)*1.6,a=Math.atan2(uy,ux),tip=S*.46;c.save();c.globalAlpha=q<W?(calm?.5:Math.floor(t*8)%2?.62:.36):.86;c.translate(p.x-ux*(L+tip*.55)-uy*(P.k==='sweep'?off-S*.3:0),p.y-uy*(L+tip*.55)+ux*(P.k==='sweep'?off-S*.3:0));c.rotate(a+rot);const z=q<W?1.12:1;c.scale(z,z*(Math.abs(a)>Math.PI/2?-1:1));c.drawImage(handPic(P.k),-S*.42,-S/2,S,S);c.restore()}
-/* ═════════【巨手】【鴿子】結束 ═════════ */
 /*【學生證】整場打完記一次勝敗 */
 function record(win){if(win){SAVE.wins++;SAVE.winStreak++;SAVE.bestStreak=Math.max(SAVE.bestStreak,SAVE.winStreak)}else{SAVE.losses++;SAVE.winStreak=0}}
 function endRound(){
@@ -4598,41 +4489,363 @@ function drawGauge(c,a){ // 螢幕座標：力道條 + 旋轉文字
  c.fillStyle='#1d110b';c.fillRect(x+8,y+25,W-16,12);{const B=W-20,m=x+10+B*at;c.fillStyle='#5c1f17';c.fillRect(m,y+27,B*(1-at),8);if(a.pow>.03){c.fillStyle=a.pow>.8&&!ov?'#e9ae2c':'#3f9cbd';c.fillRect(x+10,y+27,B*at*Math.min(a.pow,1),8);if(ov){c.fillStyle='#d8402f';c.fillRect(m,y+27,B*(1-at)*ov,8)}}c.fillStyle='#f6ebcd';c.fillRect(m-1.5,y+24,3,14)}
 }
 
-let last=0,acc=0;
-/* 教室環境音：校園桌有電風扇和下課聲，家裡和餐廳只有電風扇，酒吧／KTV／夜市／網咖不播 */
-function roomTone(){const k=!FEAT.mood||!MAP?0:SCHOOL.includes(MAP.id)?2:AMBIENCE.fanOnly.includes(MAP.id)?1:0;snd.room(k,KO.now||CH.now||cliff.t>0?AMBIENCE.duck:1)}
-document.addEventListener('visibilitychange',()=>{const c=snd.ctx;if(c)(document.hidden?c.suspend():c.resume()).catch(()=>{})}); // 切到別的分頁就整個靜音
-/* 保險：一手拖太久時加速停下，12 秒一定停住，不會卡在這一手 */
-function slowDown(t){for(const b of G.b.concat(STATICS.filter(o=>o.im))){b.vx*=.97;b.vy*=.97;b.w*=.95;if(t>9){b.spin=0;b.vx*=.8;b.vy*=.8;b.w*=.8}if(t>12&&(!b.tip||b.dead==='break'))b.vx=b.vy=b.w=0}} // 【線上】
-function tick(dt){
- clock+=dt;pigeonDraw(dt);if(net()&&G.live&&!G.paused)OL.idle(dt); // 【線上】
- if(G.paused){snd.slide(0,0);snd.rain(false);snd.room(0);return}
- roomTone();
- if(KO.now){snd.slide(0,0);koTick(dt);return}
- snd.rain(RAIN);if(CH.now)dt=chTick(dt);else if(stop>0){stop-=dt;timerStep(dt);return}else if(cliff.t>0){cliff.t-=dt;if(cliff.t<=0)cliffEnd();dt*=CLIFF.scale}
- cliffWatch();if(G.phase==='move'&&G.st&&!G.st.hit)G.st.w=G.b[G.turn].w;
- awakeFx(dt);trailStep(dt);skillFxStep(dt);overFx(dt);propFx(dt);edgeFx(dt);
- G.t+=dt;fx(dt);
- for(const b of G.b)if(b.dead&&!b.gone){b.deadT+=dt;if(b.dead==='fall')tumble(b,dt)}
- if(G.phase==='swap'){if(SW.on&&G.t>=SWAP.in+.03)newRound()} // 【換桌】色塊蓋住畫面才換桌子
- else if(G.phase==='intro'&&VS.t>0){G.t-=dt;VS.t-=dt;if(VS.t<.2)$('#vs').classList.add('off');if(VS.t<=0)vsOff(1)} // 【學生證】亮牌時開場先等一下
- else if(G.phase==='intro'){boardStep(dt);swapStep();if(G.t>1.6&&G.rd<0)beginTurn()}
- else if(G.phase==='aim'){if(isAI()){if(ai)think(dt);else if(G.t>.5){if(aiSkill())G.t=-.55;else if(G.phase==='aim')ai=planner()}}else{if(isFar(G.turn))OL.pump();timerStep(dt)}} // 【線上】
- else if(G.phase==='late'){if(G.t>=TIMEOUT_SHOW){$('#late').hidden=true;passTurn()}}
- else if(G.phase==='event')eventTick(dt); // 【巨手】【鴿子】
- else if(G.phase==='hold'){if(OL.round){if(G.fresh)newRound();else swapStart()}} // 【線上】【換桌】桌子到了就開始
- else if(G.phase==='move'){const on=net();if(on)OL.sample();else steerStep(dt); // 【線上】
-  acc=Math.min(acc+dt,.06);if(on&&OL.done)acc=0;while(acc>=STEP&&!(stop>0)){if(on)OL.step();pigeonStep(STEP,true);step(G.b,STEP,live);acc-=STEP} // 【線上】
-  recStep(dt);
-  scratchStep();
-  if(G.t>7&&!net())slowDown(G.t); // 【線上】
-  const L=G.b.filter(b=>!b.dead);snd.slide(Math.max(0,...L.map(b=>Math.hypot(b.vx,b.vy))),Math.max(0,...L.map(b=>Math.abs(b.w))));
-  if(G.t>.3&&cliff.t<=0&&!PG.walk&&!propsMoving()&&G.b.every(b=>b.dead==='fall'?b.deadT>1:still(b)&&(!b.dead||b.deadT>1))){snd.slide(0,0);settle()}
- }else if(G.phase==='over'){if(G.t>2.3){const n=G.next;G.next=null;G.phase='wait';n&&n()}}
- timerShow();
-}
-function frame(t){autoQuality((t-last)/1000);if(!$('#menu').hidden)spinPreview(t/1000);const dt=Math.min((t-last)/1000||0,.05);last=t;tick(dt);render();requestAnimationFrame(frame)}
+/* ───────── 技能特效：殘影、氣流圈、護盾、粒子 ───────── */
+let SF=null,auras=[],skTrails=[],ghosts=[];
+const FXK={flow:9,spark:9,wind:10,mist:11};
+const auraMat=()=>new THREE.ShaderMaterial({...fxBlend,side:THREE.DoubleSide,uniforms:{t:uTR,k:{value:0},a:{value:0},c:{value:new THREE.Color()},b:{value:brushT}},vertexShader:'varying vec2 u;varying vec3 p;void main(){u=uv;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`uniform float t,a;uniform int k;uniform vec3 c;uniform sampler2D b;varying vec2 u;varying vec3 p;void main(){float al=0.;vec3 o=c;
+ if(k==1){float n=texture2D(b,vec2(u.x*.6+t*.05,u.y*.4)).g,s=smoothstep(.44,.5,fract(u.x*14.+u.y*1.4-t*.7)),e=smoothstep(.12,.0,u.y)+smoothstep(.8,1.,u.y)*1.2;al=clamp(.34+s*.3+e*.7+(n-.5)*.5,0.,1.);o=mix(c*.75,vec3(1.35),e*.7+smoothstep(.93,1.,sin(u.x*12.-t*5.))*.8);}
+ else if(k==2){vec2 q=u*2.-1.;float r=length(q),g=atan(q.y,q.x),n=texture2D(b,vec2(g*.32+t*1.5,r*.55)).g,m=texture2D(b,vec2(g*.32+t*2.3,r*1.1+.4)).b;al=smoothstep(.5,.62,n*.6+m*.4)*smoothstep(.34,.55,r)*smoothstep(1.,.78,r)+smoothstep(.05,.0,abs(r-.9))*.5*smoothstep(.45,.6,m);o=c*1.25;}
+ else{vec2 q=u*2.-1.;float r=length(q),n=texture2D(b,vec2(atan(q.y,q.x)*.3+t*.2,r*.4)).g;al=(smoothstep(.09,.0,abs(r-.8-.05*sin(t*6.)))+smoothstep(.95,.35,r)*.4)*(.6+n*.6);o=c*1.3;}
+ al*=a;if(al<.01)discard;gl_FragColor=vec4(o,al);
+ #include <colorspace_fragment>
+ }`});
+/* 沿著盒子外框立起來的一圈牆 */
+function wallGeo(w,h,r,H){const P=rrect(w,h,r).getPoints(5),n=P.length,v=[],u=[],ix=[];let L=0;for(let i=0;i<=n;i++){const p=P[i%n],q=P[(i+n-1)%n];if(i)L+=Math.hypot(p.x-q.x,p.y-q.y);v.push(p.x,0,p.y,p.x,H,p.y);u.push(L,0,L,1);if(i<n)ix.push(i*2,i*2+1,i*2+2,i*2+2,i*2+1,i*2+3)}for(let i=0;i<u.length;i+=2)u[i]/=L;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);return g}
+/* 拖尾：有幾個盒子就準備幾條 */
+function moreTrails(){while(trails.length<NB()){const t=new Trail();scene.add(t.group);trails.push(t)}while(skTrails.length<NB()){const t=new Trail(lowEnd?60:110);scene.add(t.group);skTrails.push(t)}}
+function initSkillFx(){moreTrails();for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({...fxBlend,color:'#fff',fog:false}));m.visible=false;m.renderOrder=6;scene.add(m);ghosts.push({m,t:9,s:null})}}
+/* 換盒時重做貼合外形的護盾與殘影形狀 */
+function buildAuras(){for(const a of auras){scene.remove(a.g);a.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});a.shape.dispose()}
+ auras=G.build.slice(0,NB()).map(b=>{const K=LEAD_BOX_TYPES[b.k],com=statsOf(b).com,g=new THREE.Group(),wall=new THREE.Mesh(wallGeo(K.w+26,K.h+26,15,hOf(b)+20),auraMat()),disc=new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),auraMat());wall.position.x=-com;wall.renderOrder=23;disc.renderOrder=5;disc.position.y=5;g.add(wall,disc);wall.scale.setScalar(RULE.size);wall.position.x*=RULE.size;g.visible=false;scene.add(g);const shape=new THREE.ShapeGeometry(rrect(K.w+6,K.h+6,8),4);shape.rotateX(-Math.PI/2);shape.translate(-com,0,0);return{g,wall,disc,shape,a:0,last:null}})}
+function skillFxStep(dt){
+ G.b.forEach((b,i)=>{const s=b.sk&&(b.used||b.keep)?b.sk:null,run=s&&G.phase==='move'&&!G.cast&&G.turn===i&&b.dead!=='break',k=run?FXK[s.fx]||0:0,T=skTrails[i];if(k)T.col=s.col;
+  T.step(dt,k?{x:b.x-TW/2,y:b.dead==='fall'?b.z:0,z:b.y-TH/2,vx:b.vx,vz:b.vy,hh:b.hh+4,hw:b.hw,a:b.a}:null,k||T.k);
+  const A=auras[i];if(k&&A&&Math.hypot(b.vx,b.vy)>90&&(!A.last||Math.hypot(b.x-A.last[0],b.y-A.last[1])>(s.fx==='flow'?30:54))){A.last=[b.x,b.y];const h=ghosts.reduce((p,q)=>q.t>p.t?q:p);h.t=0;h.m.geometry=A.shape;h.m.scale.setScalar(RULE.size);h.m.material.color.set(s.col);h.m.position.set(b.x-TW/2,8,b.y-TH/2);h.m.rotation.y=-b.a}
+  /*【零件】橡皮筋蓄能器：紅、綠、藍錯開的殘影 */
+  const rgb=!k&&b.pt.rgb&&G.phase==='move'&&!G.cast&&G.turn===i&&b.dead!=='break';if(rgb&&A&&Math.hypot(b.vx,b.vy)>120&&(!A.last||Math.hypot(b.x-A.last[0],b.y-A.last[1])>26)){A.last=[b.x,b.y];A.c=((A.c||0)+1)%3;const v=Math.hypot(b.vx,b.vy),e=(A.c-1)*9,h=ghosts.reduce((p,q)=>q.t>p.t?q:p);h.t=0;h.m.geometry=A.shape;h.m.scale.setScalar(RULE.size);h.m.material.color.set(['#ff1f4a','#2aff7a','#2a7cff'][A.c]);h.m.position.set(b.x-TW/2-b.vy/v*e,8,b.y-TH/2+b.vx/v*e);h.m.rotation.y=-b.a}
+  if(!k&&!rgb&&A)A.last=null});
+ for(const h of ghosts)h.t+=dt;for(const o of STATICS)if(o.hop)o.hop=Math.max(0,o.hop-dt/.44)}
+function skillFxDraw(){
+ G.b.forEach((b,i)=>{const A=auras[i];if(!A)return;const on=b.sk&&!b.dead&&!KO.now;A.a+=((on?1:0)-A.a)*.18;A.g.visible=A.a>.02;if(!A.g.visible)return;const s=b.sk||A.s;A.s=s;A.g.position.set(b.x-TW/2,Math.max(0,b.z||0),b.y-TH/2);A.g.rotation.y=-b.a;const sh=s.fx==='shield',wd=s.fx==='wind',W=A.wall,D=A.disc,ghost=b.ghost?.55:1; // 【線上】
+  W.visible=sh;D.visible=!sh||true;const r=b.r*(wd?1.85:sh?1.5:1.55);D.scale.set(r,1,r);D.rotation.y=wd?0:b.a;for(const[m,k,a]of[[W,1,.95],[D,wd?2:3,sh?.5:wd?.9:.85*ghost]]){m.material.uniforms.k.value=k;m.material.uniforms.a.value=a*A.a;m.material.uniforms.c.value.set(s.col)}});
+ for(const h of ghosts){const k=1-h.t/.42;h.m.visible=k>0&&!KO.now;if(k>0)h.m.material.opacity=k*.72}
+ skTrails.forEach(t=>t.draw(cam.quaternion));
+ G.b.forEach((b,i)=>{if(b.ghost&&!b.dead)models[i][0].position.y+=calm?6:6+4*Math.sin(clock*7)})} // 穿透中的盒子微微浮起
+/* 一次噴一堆粒子：fire=亮點，其餘是粉塵 */
+function spray(x,y,n,cols,v,o={}){for(let i=0;i<n;i++){const a=R()*TAU,s=v*(.25+R()*.75);sparks.push({x:x+(o.w?(R()-.5)*o.w:0),y:y+(o.h?(R()-.5)*o.h:0),z:o.z||8,vx:Math.cos(a)*s,vy:Math.sin(a)*s,vz:rnd(80,o.up||320),t:0,l:rnd(.3,o.l||.8),r:rnd(o.r0||2,o.r1||5),fire:!!o.fire,c:pick(cols)})}}
+const ringFx=(b,r)=>sparks.push({x:b.x,y:b.y,z:12,vx:0,vy:0,vz:0,t:0,l:.34,r,ring:1});
+const SKFX={
+ flow(b,s){spray(b.x,b.y,34,[s.col,'#ffffff'],420,{fire:1,up:260});ringFx(b,190)},
+ spark(b,s){spray(b.x,b.y,44,[s.col,'#ffffff','#ffdf1f'],460,{fire:1,up:420});ringFx(b,170)},
+ wind(b){spray(b.x,b.y,30,['#ffffff','#dff4ff'],420,{r0:6,r1:13,up:160});ringFx(b,230)},
+ mist(b,s){spray(b.x,b.y,40,[s.col,'#ffffff'],300,{r0:8,r1:17,up:200,l:1})},
+ shield(b,s){spray(b.x,b.y,40,[s.col,'#ffffff','#ffd98a'],380,{fire:1,up:460});ringFx(b,200)},
+ crumb(b,s){spray(b.x,b.y,46,['#ffffff','#7fb4f0','#ffb3c6',s.col],260,{fire:1,r0:3,r1:6,up:520,l:1.1})},
+ leads(b,s,yo){const[x,y]=toward(b,yo),a=Math.atan2(y,x),K=LEAD_BOX_TYPES[b.k].ld||'#22242b';for(let i=0;i<46;i++){const t=a+rnd(-.24,.24),v=rnd(700,1500);leads.push({x:b.x+x*b.hw,y:b.y+y*b.hw,z:14+R()*12,c:Array.isArray(K)?pick(K):K,vx:Math.cos(t)*v,vy:Math.sin(t)*v,vz:rnd(40,330),a:t,w:rnd(-7,7),p:rnd(-.3,.3),l:rnd(34,70)})}if(leads.length>320)leads.splice(0,leads.length-320);spray(b.x+x*60,b.y+y*60,26,['#ffffff','#ffd98a'],420,{fire:1});shake=Math.max(shake,9)},
+ pull(b,s,yo){for(let i=0;i<46;i++){const k=R(),[x,y,d]=toward(yo,b);sparks.push({x:yo.x+x*d*k+rnd(-30,30),y:yo.y+y*d*k+rnd(-30,30),z:rnd(8,40),vx:x*rnd(500,1100),vy:y*rnd(500,1100),vz:rnd(0,200),t:0,l:rnd(.3,.7),r:rnd(2,5),fire:1,c:pick([s.col,'#fff6b0'])})}ringFx(yo,170)},
+ slap(b){dropCrumbs(...(solid(TW/2,TH/2)?[TW/2,TH/2]:[b.x,b.y]),1100);for(const q of MAP.slabs){const n=Math.round((lowEnd?46:110)*q[2]*q[3]/(TW*TH));spray(q[0]+q[2]/2,q[1]+q[3]/2,n,['#fffaf0','#f1ead8','#e4dcc8'],190,{w:q[2]*.94,h:q[3]*.94,r0:11,r1:30,up:560,l:1.15});spray(q[0]+q[2]/2,q[1]+q[3]/2,Math.round(n*.8),['#ffffff','#2f6fd0','#ffb3c6','#d9d2c4'],150,{w:q[2]*.94,h:q[3]*.94,fire:1,r0:2.5,r1:5.5,up:760,l:1.2})}
+  sparks.push({x:TW/2,y:TH/2,z:14,vx:0,vy:0,vz:0,t:0,l:.5,r:Math.min(TW,TH)*.95,ring:1});shake=Math.max(shake,44);for(const b of G.b)b.kick=3.2;for(const o of STATICS)o.wob=.25}};
+function skillShow(b,s,own){SF={b,s,own,t0:clock,big:s.fx==='slap'};stop=.17;snd.skill(s.snd);if(own!==s)snd.skill(own.snd);SKFX[s.fx](b,s,nearestFoe(b));if(s.fx!=='slap')shake=Math.max(shake,6)}
+/* 疊在畫面上的演出：定格閃光、集中線、技能名稱／「碰！」大字 */
+function skillAfter(c){
+ if(!SF||KO.now||CH.now||G.paused)return;const t=clock-SF.t0,{b,s,own}=SF,W=V.w,H=V.h,p=toScreen(b.x,b.y),D=SF.big?1.05:1;if(t>D){SF=null;return}
+ if(!calm){if(t<.09){c.globalAlpha=.72*(1-t/.09);c.fillStyle=s.col;c.fillRect(0,0,W,H);c.globalAlpha=1}if(t<.26)koRays(c,SF.big?W/2:p.x,SF.big?H/2:p.y,.13,44,Math.floor(t*16)+5,.9)}
+ const e=clamp(t/.12,0,1),x=clamp((t-D+.16)/.16,0,1),k=1-Math.pow(1-e,3),bt=Math.floor(t*12);
+ if(SF.big){const z=t<.1?2.7-17*t:1;c.save();c.globalAlpha=1-x;tagText(c,'碰！',W/2,H*.5,Math.min(W*.34,H*.52),{a:-.09+(calm?0:bt%2?.02:-.02),k:z,j:bt%2?.02:-.02,dots:t>.1,drip:clamp((t-.12)*2.4,0,1)});c.restore();return}
+ /* 名稱橫條：從出手方那一側甩進來 */
+ const L=teamOf(b.who)===0,h=clamp(H*.12,52,86),y=clamp(p.y+(p.y>H*.55?-1:1)*(b.r*V.s+h*1.1),h*.9,H-h*.9),dx=(1-k)*(L?-W:W)+x*x*(L?W:-W),n=(own!==s?own.n+'：':'')+s.n;c.save();c.translate(dx,y);c.rotate(-.035);
+ poly(c,[[-60,-h/2+7],[W+60,-h/2+7],[W+60,h/2+9],[-60,h/2+9]]);c.fillStyle=s.col;c.fill();poly(c,[[-60,-h/2],[W+60,-h/2],[W+60,h/2],[-60,h/2]]);c.fillStyle='#15091f';c.fill();
+ let f=h*.8;c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.font=`${f}px "PLB Brush","PLB Kai",${SANS}`;const w=c.measureText(n).width;if(w>W*.86){f*=W*.86/w;c.font=`${f}px "PLB Brush","PLB Kai",${SANS}`}const cx=clamp(p.x,w/2+20,W-w/2-20);const X=w>W*.86?W/2:cx;c.fillStyle='#1d110b';c.fillText(n,X+4,h*.04+4);c.fillStyle=s.col==='#2f8cff'||s.col==='#3b6bff'||s.col==='#5a6478'?'#fff':s.col;c.fillText(n,X,h*.04);c.restore()}
 
+/* ───────── SP 條與技能按鈕 ───────── */
+/* 左右兩顆技能按鈕各代表誰：1v1 就是 P1、P2；2v2 是該隊正要出手（或下一個出手）的人。
+   和電腦搭檔時左邊固定是你，出局後才換成看隊友 */
+function skillSlot(t){
+ if(!teams())return t;if(G.mode==='team'&&t===0&&G.b[0]&&!G.b[0].dead)return 0;
+ let i=G.turn;for(let k=0;k<4;k++,i=(i+1)%4)if(teamOf(i)===t&&G.b[i]&&!G.b[i].dead)return i;return t}
+function spBar(e,i){const v=G.sp[i],cost=skillOf(G.b[i]).cost;e.querySelector('.sp i').style.transform=`scaleX(${v/SP.max})`;e.querySelector('.sp u').style.left=cost+'%';e.querySelector('.sp').classList.toggle('ok',v>=cost)}
+function skillHud(){
+ if(teams())document.querySelectorAll('.tm .rw').forEach(e=>{const i=+e.dataset.i;if(G.b[i])spBar(e,i);e.classList.toggle('on',G.turn===i&&!!G.b[i]&&!G.b[i].dead&&(G.phase==='aim'||G.phase==='move'))});
+ [0,1].forEach(t=>{const i=skillSlot(t),b=G.b[i],q=$('#sk'+(t+1));if(!b)return;const s=skillOf(b),v=G.sp[i],ok=v>=s.cost;if(!teams())spBar($('#p'+(t+1)),i);q.dataset.i=i;const no=teams()?String(SEAT[i]):'';const nb=q.querySelector('b');if(nb.dataset.no!==no)nb.dataset.no=no;
+  const mine=G.phase==='aim'&&G.turn===i&&!isBot(i)&&!isFar(i),arm=b.sk&&b.sk.when==='shot'&&!b.used,st=b.used&&b.sk?'use':b.keep?'keep':arm?'arm':ok?(mine?'go':'ok'):'no'; // 【線上】
+  if(q.dataset.st!==st)q.dataset.st=st;q.disabled=!(mine&&(st==='go'||arm&&!b.lotto));
+  q.querySelector('b').textContent=b.lotto&&b.sk?b.sk.n:s.n;q.querySelector('.pw').style.transform=`scaleX(${clamp(v/s.cost,0,1)})`;
+  q.querySelector('small').textContent=st==='use'?'發動中':st==='keep'?'護身中':arm?(b.lotto?'就緒，發射吧':'就緒，再按取消'):ok?(mine?(TAP.matches?'點一下發動':'空白鍵發動'):'就緒'):`SP ${Math.floor(v)}／${s.cost}`})}
+const TAP=matchMedia('(hover:none) and (pointer:coarse)');
+for(const q of[$('#sk1'),$('#sk2')])q.onclick=()=>{snd.init();const i=+q.dataset.i||0;if(!isBot(i)&&!isFar(i))useSkill(i);q.blur()}; // 【線上】
+addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||G.paused||/INPUT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();if(KO.now||CH.now||isAI()||isFar(G.turn))return;snd.init();useSkill(G.turn)}); // 【線上】
+
+/* ───────── 自由視角：滑鼠中鍵、滾輪、手機雙指 ───────── */
+const VG={m:null,x:0,y:0,last:0,T:new Map(),d:0,on:false,tap:0,mv:0};
+const hintOff=()=>{const h=$('#vhint');if(h&&!h.hidden){h.hidden=true;G.hint=1;save()}};
+const turnView=(dx,dy)=>{const k=2.9/Math.min(V.w,V.h);setView({y:VT.y-dx*k,p:VT.p+dy*k*.8});hintOff()};
+/* 縮放時朝游標指的位置靠過去 */
+const zoomView=(f,sx,sy)=>{const z0=VT.z,z=clamp(z0*f,.32,1.6);if(z===z0)return;if(MAP.big){setView({z});hintOff();return}const q=fromScreen(sx,sy),k=1-z/z0;setView({z,x:VT.x+(q.x-TW/2-pose.t.x)*k,k:VT.k+(q.y-TH/2-pose.t.z)*k});hintOff()};
+const resetView=()=>{camera.free=0;VT.y=VW.y=((VT.y+Math.PI)%TAU+TAU)%TAU-Math.PI;setView(VIEW0);save()};
+cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});cv.addEventListener('auxclick',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'){VG.T.set(e.pointerId,[e.clientX,e.clientY]);if(VG.T.size===2){PAN.id=null;if(ptr!==null)drop(false);AT.ptr=null;AT.drag=0;VG.on=true;VG.d=0;VG.mv=0}return}
+ if(e.button!==1||ptr!==null)return;e.preventDefault();const n=performance.now();if(n-VG.last<320&&VG.mv<6){VG.last=0;resetView();return}VG.last=n;VG.m=e.pointerId;VG.x=e.clientX;VG.y=e.clientY;VG.mv=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}cv.classList.add('grabbing')});
+cv.addEventListener('pointermove',e=>{
+ if(VG.m===e.pointerId){const dx=e.clientX-VG.x,dy=e.clientY-VG.y;VG.x=e.clientX;VG.y=e.clientY;VG.mv+=Math.abs(dx)+Math.abs(dy);turnView(dx,dy);return}
+ const o=VG.T.get(e.pointerId);if(!o)return;if(VG.on&&VG.T.size===2){const L=[...VG.T.values()],c=()=>[(L[0][0]+L[1][0])/2,(L[0][1]+L[1][1])/2,Math.hypot(L[0][0]-L[1][0],L[0][1]-L[1][1])],a=c();o[0]=e.clientX;o[1]=e.clientY;const b=c(),r=cv.getBoundingClientRect();turnView(b[0]-a[0],b[1]-a[1]);if(a[2]>30&&b[2]>30)zoomView(a[2]/b[2],b[0]-r.left,b[1]-r.top)}else{o[0]=e.clientX;o[1]=e.clientY}});
+const viewUp=e=>{if(VG.m===e.pointerId){VG.m=null;cv.classList.remove('grabbing');save()}if(VG.T.delete(e.pointerId)&&!VG.T.size){if(VG.on)save();VG.on=false}};
+cv.addEventListener('pointerup',viewUp);cv.addEventListener('pointercancel',viewUp);
+cv.addEventListener('wheel',e=>{e.preventDefault();if(ptr!==null||G.paused||e.ctrlKey&&0)return;const r=cv.getBoundingClientRect(),d=e.deltaMode===1?e.deltaY*18:e.deltaY;zoomView(Math.exp(clamp(d,-160,160)*.0016),e.clientX-r.left,e.clientY-r.top);clearTimeout(VG.w);VG.w=setTimeout(save,400)},{passive:false});
+$('#vreset').onclick=resetView;
+function earn(n){G.coins=Math.min(99999,G.coins+n);save();snd.coin();return n}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1900)}
+
+/* ═════════【線上對戰】開始 ═════════
+ * 規則：房主說了算，平常只傳「誰做了什麼」，兩邊各自用同一套物理演出來。
+ *   房主擺好整張桌子 → START_MATCH（第 1 局）／NEXT_ROUND（之後每局，帶新的 mapId）
+ *   輪到的人出手     → SKILL（技能）、LAUNCH（發射）、AFTERTOUCH（滑行中轉向）、TIMEOUT（超時）
+ *   全部停下         → 房主送 SYNC_STATE，加入的人照著校正後才換手
+ * k 是這場比賽的第幾個動作，n 是這一手的第幾個物理步；兩邊用 k 算出同樣的亂數，所以暴衝和拍桌也會一樣歪 */
+const net=()=>G.mode==='net', isFar=i=>G.mode==='net'&&i!==NET.me; // isFar：這個座位是對方在操作
+const OL={k:0,n:0,seed:0,first:0,want:0,sentAt:0,q:[],ev:[],sync:new Map(),round:null,fix:null,done:0,all:[],bak:null,ready:[0,0],again:[0,0],got:0,tip:'',
+ num:(v,a,b,d=0)=>Number.isFinite(v)?clamp(v,a,b):d,
+ /* 用「這場的種子＋第幾個動作」當亂數，f 執行完就換回來 */
+ dice(f){const o=RNG,s=seeded((this.seed^Math.imul(this.k+1,2654435761))>>>0);s();s();RNG=s;try{return f()}finally{RNG=o}},
+
+ /* ── 選角 ── */
+ pack(i){const b=G.build[i];return{type:'SELECT_BOX',boxId:LEAD_BOX_TYPES[b.k].id,stickers:b.st,parts:b.p,colors:[b.body,b.cap],name:b.name,fx:G.fx[i],avatarId:cardOf(i).av,nickname:cardOf(i).nick,record:cardOf(i).rec}},
+ unpack(m){const c=Array.isArray(m.colors)?m.colors:[];return fix({k:Math.max(0,boxIndex(m.boxId)),st:m.stickers,p:m.parts,body:c[0],cap:c[1],name:m.name})}, // 對方傳來的東西一律再檢查一次
+ card:[null,null], // 【頭像】兩邊的頭像和暱稱
+ put(i,m){if(i!==NET.me)this.card[i]={av:avatarOf(m.avatarId).id,nick:cleanNick(m.nickname)||'對手',rec:[0,1,2,3].map(j=>this.num(Array.isArray(m.record)?Math.floor(m.record[j]):0,0,999999))/*【學生證】勝、敗、連勝、最高*/};G.build[i]=this.unpack(m);G.fx[i]=FXS.some(f=>f.id===m.fx)?m.fx:'none'},
+ enter(){
+  this.bak={mode:G.mode,build:G.build.map(clone2),map:G.map,rules:G.rules,fx:G.fx.slice()};const me=NET.me,b=clone2(G.build[0]),fx=G.fx[0];
+  G.mode='net';G.live=false;G.build[me]=b;G.fx[me]=fx;G.build[1-me]=blank(boxIndex(FREE_BOXES[1-me]));G.fx[1-me]='none';this.card=[null,null];this.ready=[0,0];this.again=[0,0];this.got=0;this.q=[];this.ev=[];this.sync.clear();this.round=null;
+  UI.who=me;UI.pane='pick';UI.fxv=null;legal1(me);netWin('');document.body.classList.add('online');document.body.classList.toggle('guest',!NET.host);$('#rules').disabled=!NET.host;$('#restart').lastChild.data='離開對戰';openMenu();NET.send(this.pack(me));this.lobby();snd.coin()},
+ /* 離開線上模式，把原本的本機設定放回來 */
+ exit(){
+  const o=this.bak;if(!o)return;this.keep();this.bak=null;Object.assign(G,{mode:o.mode,build:o.build,map:o.map,rules:o.rules,fx:o.fx,live:false});this.q=[];this.ev=[];this.round=null;this.fix=null;UI.who=0;UI.fxv=null;
+  document.body.classList.remove('online','guest');$('#rules').disabled=false;$('#rules').checked=G.rules;$('#restart').lastChild.data='重新開始';$('#again').disabled=false;$('#again').textContent='再戰一場';$('#tomenu').textContent='換盒改造';$('#late').hidden=true;netTip('');clearMarks();boardOff();KO.now=CH.now=null;document.body.classList.remove('cine');openMenu()},
+ /* 線上時改的盒子也要記住，下次本機玩還在 */
+ keep(){const o=this.bak;if(!o)return;o.build[0]=clone2(G.build[NET.me]);o.fx[0]=G.fx[NET.me];if(NET.host){o.map=G.map;o.rules=G.rules}},
+ changed(){if(this.ready[NET.me])this.setReady(0);const s=this.pack(NET.me);NET.send(s);this.lobby()},
+ setReady(v){this.ready[NET.me]=v;NET.send({type:'READY',on:v});this.lobby();this.tryStart()},
+ lobby(){
+  const me=NET.me,mi=this.ready[me],yo=this.ready[1-me];$('#lobby b').textContent=NET.show();$('#lobby span').textContent=`你是 ${me?'紅方 P2':'藍方 P1'}`;
+  $('#lobby em').textContent=mi&&!yo?'等對手準備…':yo?(mi?'開打！':'對手準備好了，就等你'):'對手正在選盒子';$('#start').textContent=mi?'取消':'準備'},
+ tryStart(){if(!NET.host||!this.ready[0]||!this.ready[1]||!this.got||G.live)return;this.go()},
+ go(){this.ready=[0,0];this.again=[0,0];this.seed=crypto.getRandomValues(new Uint32Array(1))[0];this.k=0;this.first=R()<.5?0:1;this.q=[];this.ev=[];this.sync.clear();$('#menu').hidden=true;newMatch()},
+
+ /* ── 桌子：房主擺好後整張傳過去 ── */
+ sendDesk(fresh){
+  NET.send({type:fresh?'START_MATCH':FEAT.swap?'NEXT_ROUND':'START_ROUND',mapId:MAP.id,firstTurn:G.first,seed:this.seed,k:this.k,rule:RULE.id,ruled:G.ruled,gdir:G.gdir||1,side:G.side,rain:RAIN?1:0,round:G.round,score:G.score,start:START.map(q=>[q.x,q.y,q.a]),
+   obstacles:STATICS.map(o=>[o.kind,o.x,o.y,o.a,o.fixed?1:0]),zones:ZONES,boxes:fresh?[this.pack(0),this.pack(1)]:undefined})},
+ readDesk(m){
+  if(mapIndex(m.mapId)<0||!Array.isArray(m.start)||m.start.length!==2||!Array.isArray(m.obstacles)||m.obstacles.length>90||!Array.isArray(m.zones)||m.zones.length>40)return null;
+  if(!CLASS_RULES.some(r=>r.id===m.rule)||!m.start.every(q=>Array.isArray(q)&&q.every(Number.isFinite))||!m.obstacles.every(o=>Array.isArray(o)&&Object.hasOwn(OB,o[0])&&o.slice(1).every(Number.isFinite)))return null;return m},
+ loadDesk(){
+  const m=this.round;useMap(mapIndex(m.mapId));RAIN=!!m.rain;WET=(RAIN?.7:1)*RULE.fric;STATICS=m.obstacles.map(o=>{const s=place(o[0],o[1],o[2],o[3]);if(o[4])s.fixed=1;return s});ZONES=m.zones;START=m.start.map(([x,y,a])=>({x,y,a}));G.fallback=false},
+ begin(m){ // 加入的人：房主說開始
+  if(!Array.isArray(m.boxes)||m.boxes.length!==2)return;this.ready=[0,0];this.again=[0,0];this.seed=m.seed>>>0;this.k=0;this.first=m.firstTurn?1:0;this.q=[];this.ev=[];this.sync.clear();this.round=m;[0,1].forEach(i=>this.put(i,m.boxes[i]));
+  G.map=mapIndex(m.mapId);$('#menu').hidden=true;newMatch()},
+
+ /* ── 每一手 ── */
+ bump(){this.k++;this.n=0;this.want=0;this.ev=this.ev.filter(e=>e.k>=this.k)}, // 【巨手】【鴿子】事件也算一個動作，兩邊各自演、演完對答案
+ act(type,o){this.bump();if(!isFar(G.turn))NET.send({type,k:this.k,...o})},
+ /* 對方的回合：照順序執行收到的動作 */
+ pump(){
+  const m=this.q[0];if(!m)return;const b=G.b[G.turn],age=(performance.now()-m.at)/1000;if(m.k<=this.k){this.q.shift();return}
+  if(m.type==='SKILL'){this.q.shift();this.k=m.k-1;useSkill(G.turn,1);return}
+  if(m.type==='TIMEOUT'){this.q.shift();this.k=m.k-1;timeUp();return}
+  /* 先演 0.35 秒的蓄力，也順便吸收網路忽快忽慢 */
+  const o=Array.isArray(m.pivotOffset)?m.pivotOffset:[0,0],p={x:this.num(o[0],-b.hw-b.com,b.hw-b.com),y:this.num(o[1],-b.hh,b.hh)},a=this.num(m.angle,-99,99),w=this.num(m.power,.03,OVER.max,.03),u=clamp(age/.35,0,1);
+  if(u<1){aim={b,p,ang:a,pow:w*(1-(1-u)**3),ghost:true};return}
+  this.q.shift();this.k=m.k-1;if(!m.isSpecial&&b.sk&&b.sk.when==='shot'&&!b.lotto)clearSkill(b);shoot(b,p,a,w)},
+ /* 自己的微調：方向有變才送，兩邊都從同一個物理步開始轉 */
+ sample(){
+  if(isFar(G.turn))return;const key=(AT.keys.has('R')?1:0)-(AT.keys.has('L')?1:0);let w=steerOK()&&!(cliff.t>0)?Math.round((key||AT.drag)*8)/8:0;if(w===this.want)return;
+  const now=performance.now();if(w&&this.want&&Math.sign(w)===Math.sign(this.want)&&now-this.sentAt<60)return;this.sentAt=now;this.want=w;if(AT.fuel>0)NET.send({type:'AFTERTOUCH',k:this.k,n:this.n,dir:w})},
+ /* 線上時每個物理步都做：轉向、收尾、覺醒，不受兩邊畫面張數不同影響 */
+ step(){
+  while(this.ev.length&&this.ev[0].k===this.k&&this.ev[0].n<=this.n)this.want=this.ev.shift().dir;
+  steerStep(STEP);if(G.st&&!G.st.hit)G.st.w=G.b[G.turn].w;if(this.n%10===0&&this.n*STEP>7)slowDown(this.n*STEP);
+  for(const b of G.b)if(!!b.awk!==(!b.dead&&b.hp>0&&b.hp<b.max*AWAKE.hp)){awakeFx(0);break}this.n++},
+
+ /* ── 校正 ── */
+ KEYS:['x','y','a','hp','air','tip','lost','used','keep','lotto','wild','mv','hitN','rust','awk','awkOnce','eT','safe','hung','m','I','im','ii',...Object.keys(MOD0)],
+ sendState(){
+  NET.send({type:'SYNC_STATE',k:this.k,turn:G.turn,sp:G.sp,dull:G.dull,shots:G.shots,hand:G.hand,win:G.st?G.st.win:0,event:[EV.left,PG.mode==='on'?1:0,PG.cd],table:[TURN.a,TURN.t,TURN.w],
+   boxes:G.b.map(b=>({...Object.fromEntries(this.KEYS.map(k=>[k,b[k]===undefined?0:b[k]])),dead:b.dead,pit:b.pit?1:0,sk:b.sk?Object.keys(SKILLS).find(k=>SKILLS[k]===b.sk):''})),
+   obstacles:STATICS.map(o=>[this.all.indexOf(o),o.x,o.y,o.a,o.hp===undefined?0:o.hp])})},
+ /* 全部停下時呼叫；回傳 true 才可以換手 */
+ agree(){
+  if(NET.host){this.sendState();return true}
+  const m=this.sync.get(this.k);if(!m)return false;
+  if(!this.done){this.done=1;if(this.apply(m))return false} // 房主那邊有人出局、我這邊沒有：先把出局演完
+  if(this.fix){const u=clamp((clock-this.fix.t)/.22,0,1),k=u*u*(3-2*u);for(const[b,x,y,a,X,Y,A]of this.fix.L){b.x=x+(X-x)*k;b.y=y+(Y-y)*k;b.a=a+(A-a)*k;if(u>=1){b.x=X;b.y=Y;b.a=A}sync(b)}if(u<1)return false;this.fix=null}
+  this.done=0;this.sync.delete(this.k);return true},
+ apply(m){
+  let late=0;const L=[];if(!Array.isArray(m.boxes)||m.boxes.length!==2||!Array.isArray(m.obstacles))return 0;
+  STATICS=[];for(const o of m.obstacles){const s=Array.isArray(o)&&this.all[o[0]];if(!s||!o.every(Number.isFinite))continue;s.x=o[1];s.y=o[2];s.a=o[3];s.vx=s.vy=s.w=0;s.gone=0;if(s.brk)s.hp=o[4];OB[s.kind].p.forEach((p,i)=>setWorld(s.parts[i],p,s.x,s.y,s.a));if(s.g)s.g.visible=true;STATICS.push(s)}
+  for(const s of this.all)if(!STATICS.includes(s)){s.gone=1;if(s.g)s.g.visible=false}RT=null;
+  if(Array.isArray(m.table)&&m.table.every(Number.isFinite))[TURN.a,TURN.t,TURN.w]=m.table;
+  G.b.forEach((b,i)=>{const s=m.boxes[i]||{},x=b.x,y=b.y,a=b.a,d=['fall','break'].includes(s.dead)?s.dead:null;for(const k of this.KEYS)if(Number.isFinite(s[k]))b[k]=s[k];b.sk=typeof s.sk==='string'&&Object.hasOwn(SKILLS,s.sk)?SKILLS[s.sk]:null;b.vx=b.vy=b.w=0;
+   if(b.dead&&!d){b.dead=null;b.deadT=0;b.z=0;lids=lids.filter(l=>l.who!==i)}
+   else if(d&&!b.dead){late=1;sync(b);if(d==='fall')live.out(b);else{b.dead='break';b.deadT=0;spill(b,0,0);snd.scatter();closeUp(b)}}
+   else if(d&&d!==b.dead){b.dead=d;b.deadT=2;if(d==='fall'){b.z=-900;b.q=b.q||new THREE.Quaternion()}}
+   b.pit=!!s.pit;sync(b);if(!d&&Math.hypot(b.x-x,b.y-y)>1.5)L.push([b,x,y,a,b.x,b.y,b.a])});
+  if(L.length){this.fix={t:clock,L};for(const[b,x,y,a]of L){b.x=x;b.y=y;b.a=a;sync(b)}}
+  if(Array.isArray(m.sp)&&m.sp.length===2)G.sp=m.sp.map(v=>this.num(v,0,SP.max));for(const k of['dull','shots','hand'])G[k]=this.num(m[k],0,9999,G[k]);if(G.st)G.st.win=m.win?1:0;if(Array.isArray(m.event)){EV.left=this.num(m.event[0],0,9,3);PG.cd=this.num(m.event[2],0,9,1);if(PG.o){const on=m.event[1]===1;if(on!==(PG.mode==='on')){PG.mode=on?'on':'away';PG.fly=PG.land=null}PG.walk=null}}/*【巨手】【鴿子】*/this.drift=L.reduce((p,l)=>Math.max(p,Math.hypot(l[1]-l[4],l[2]-l[5])),0);hud();return late},
+
+ /* ── 再戰 ── */
+ ask(){const me=NET.me;if(this.again[me])return;this.again[me]=1;NET.send({type:'REMATCH'});this.askShow();if(NET.host&&this.again[1-me])this.go()},
+ askShow(){const me=this.again[NET.me],yo=this.again[1-NET.me],e=$('#again');e.disabled=!!me;e.textContent=me?'等對手同意…':yo?'對手想再戰，來吧！':'再戰一局';$('#tomenu').textContent='返回主選單'},
+
+ /* ── 收到訊息 ── */
+ on(m){
+  const far=1-NET.me;
+  if(m.type==='SELECT_BOX'){if(G.live)return;this.put(far,m);this.got=1;pane();this.lobby();this.tryStart()}
+  else if(m.type==='READY'){this.ready[far]=m.on?1:0;this.lobby();if(m.on)snd.tick(.5);this.tryStart()}
+  else if(m.type==='START_MATCH'){if(!NET.host&&this.readDesk(m))this.begin(m)}
+  else if(m.type==='NEXT_ROUND'||m.type==='START_ROUND'){if(!NET.host&&this.readDesk(m))this.round=m}
+  else if(m.type==='LAUNCH'||m.type==='SKILL'||m.type==='TIMEOUT'){if(Number.isInteger(m.k)&&this.q.length<40){m.at=performance.now();this.q.push(m)}}
+  else if(m.type==='AFTERTOUCH'){if(Number.isInteger(m.k)&&Number.isInteger(m.n)&&this.ev.length<600&&m.k>=this.k)this.ev.push({k:m.k,n:m.n,dir:this.num(m.dir,-1,1)})}
+  else if(m.type==='SYNC_STATE'){if(!NET.host&&Number.isInteger(m.k)){this.sync.set(m.k,m);if(this.sync.size>9)this.sync.delete(this.sync.keys().next().value)}}
+  else if(m.type==='REMATCH'){this.again[far]=1;this.askShow();if(NET.host&&this.again[NET.me])this.go()}},
+ /* 畫面下方的小提示：對方切走了、還在等同步 */
+ idle(dt){const w=G.phase==='hold'||G.phase==='event'&&EV.end&&!NET.host||G.phase==='move'&&!NET.host&&G.t>1&&G.b.every(b=>still(b)||b.dead);this.stuck=w?(this.stuck||0)+dt:0;netTip(NET.away?'對手暫時離開畫面，等他回來…':this.stuck>1.2?'等待對手同步…':'')}
+};
+const legal1=i=>{const b=G.build[i];if(!owned(b.k))G.build[i]=blank(boxIndex(FREE_BOXES[0]));else if(!stickOK(b.st))b.st=0;partLegal(G.build[i])};
+const netTip=t=>{if(OL.tip===t)return;OL.tip=t;const e=$('#nettip');e.textContent=t;e.hidden=!t};
+/* 連線視窗：home 首頁、wait 等人、busy 連線中、fail 沒連成、lost 斷線、quit 確認離開 */
+function netWin(v,t){const e=$('#net');e.hidden=!v;if(!v)return;e.dataset.now=v;e.querySelectorAll('[data-v]').forEach(d=>d.hidden=d.dataset.v!==v);if(t!==undefined)e.querySelector(`[data-v="${v}"] .say`).textContent=t;const f=e.querySelector(`[data-v="${v}"] :is(button,input)`);if(f&&!coarse)f.focus({preventScroll:true})}
+NET.on=(ev,x)=>{
+ if(ev==='wait'){$('#ncode').textContent=x;$('#ncode').classList.remove('long');$('#net').classList.toggle('inv',NET.canInvite());netWin('wait')}
+ else if(ev==='hold')netWin('busy',`已找到邀請，等房主回到遊戲…（${NET.show()}）`);
+ else if(ev==='join')OL.enter();
+ else if(ev==='msg'){if(net())OL.on(x)}
+ else if(ev==='fail')netWin('fail',x);
+ else if(ev==='lost'){if(!net())return;drop(false);G.paused=true;netTip('');netWin('lost');snd.timeoutBuzzer()}};
+$('#online').onclick=()=>{snd.init();snd.tick(.3);netWin('home')};
+$('#net').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const a=t.dataset.n;snd.init();snd.tick(.3);
+ if(a==='open'){NET.open();netWin('busy','正在建立房間…')}
+ else if(a==='copy'||a==='link'){const L=a==='link',s=L?NET.invite():NET.show(),w=L?'複製邀請連結':'複製房號',c=$('#ncode'),ok=()=>{t.textContent='已複製！';setTimeout(()=>t.textContent=w,1600)},no=()=>{if(L)c.textContent=s;c.classList.toggle('long',L);const g=getSelection(),r=document.createRange();r.selectNodeContents(c);g.removeAllRanges();g.addRange(r);t.textContent='請長按上面複製';setTimeout(()=>t.textContent=w,2600)};try{navigator.clipboard.writeText(s).then(ok,no)}catch(_){no()}}
+ else if(a==='close'){NET.leave();netWin('')}
+ else if(a==='back'){NET.leave();netWin('home')}
+ else if(a==='stay')netWin('');
+ else if(a==='leave'){NET.leave();netWin('');OL.exit()}});
+$('#njoin').addEventListener('submit',e=>{e.preventDefault();snd.init();NET.join($('#nin').value);if(NET.state==='joining')netWin('busy','正在加入 '+NET.show()+'…')});
+$('#lobby button').onclick=()=>netWin('quit');
+addEventListener('keydown',e=>{const v=$('#net');if(e.key!=='Escape'||v.hidden)return;if(v.dataset.now==='quit')netWin('');else if(v.dataset.now!=='lost'){NET.leave();netWin('')}});
+/* 從邀請連結進來：自動加入那個房間。先把網址上的房號拿掉，重新整理才不會又跑去加入 */
+function fromInvite(){
+ const m=/^#PEN-?([0-9A-Z]{4})$/i.exec(location.hash);if(!CLOUD.local&&!CLOUD.user)return;/*【雲端】先登入，登入後會再叫一次*/if(!m||!NET.canInvite()||net()&&G.live)return;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+ if(net())return;$('#nin').value=m[1].toUpperCase();NET.join(m[1],1);if(NET.state==='joining')netWin('busy',`正在加入 ${NET.show()}…`)}
+addEventListener('hashchange',fromInvite);
+/* ═════════【線上對戰】結束 ═════════ */
+</script><!-- 對局流程 -->
+<script>
+/* events.js ─ 換手時的事件：巨手與大肥鴿 */
+'use strict';
+/* ═════════【巨手】【鴿子】開始：換手時的事件 ═════════
+ * 換手時先問 eventStart()：有事件就進入 phase 'event'，演完、大家都停好，才輪到下一位。
+ * 全部用固定的物理步數（n）計時；連線時亂數由 OL.dice 產生，演完再和房主對一次答案。 */
+const EV={k:null,n:0,left:3,plan:null,end:0};
+/* 事件中的碰撞：有聲音和特效，但不扣血、不算連擊 */
+const evLive={...live,out(b){keepOn(b)},shock(){},box(J,p){if(J>30){const k=clamp(J/1000,0,.5);snd.clack(k,false);burstAt(p,k)}},
+ wall(b,o,J,p){if(o.kind==='pigeon'){if(J>20&&clock-(PG.say||-9)>.5){PG.say=clock;snd.pigeonCoo(0);pops.push({x:o.x,y:o.y,t:0,n:0,w:-1,s:'咕！',c:'#ffffff',f:'"PLB Brush","PLB Kai"',k:.62});spray(p.x,p.y,5,['#ffffff','#d8dde6'],120,{up:160})}}else if(J>40)live.wall(b,o,J*.6,p)}};
+const alive=()=>G.b.filter(b=>!b.dead);
+/* 每次換到下一個人 */
+function passTurn(){G.turn=nextUp(G.turn);if(!eventStart())beginTurn()}
+function eventReset(){
+ EV.k=null;EV.end=0;const roll=()=>HAND.gap[0]+(R()*(HAND.gap[1]-HAND.gap[0]+1)|0);EV.left=FEAT.hand?net()?OL.dice(roll):roll():9;
+ Object.assign(PG,{o:null,mode:'away',cd:PIGEON.land,walk:null,fly:null,land:null,m:null});
+ if(FEAT.pigeon&&MAP.out){const o=PG.o=place('pigeon',-900,-900,0);o.fixed=1;PG.m=pigeonModel();stage.add(PG.m);if(net())OL.all.push(o)}}
+function eventStart(){
+ if(!FEAT.hand&&!FEAT.pigeon)return false;
+ const ask=()=>{
+  if(MAP.out){if(!FEAT.pigeon||!PG.o)return null;
+   if(PG.mode==='away'){if(--PG.cd>0)return null;const s=pigeonSpot();if(s)return{k:'land',s};PG.cd=1;return null}
+   const w=pigeonPath(false);return w?{k:'walk',w}:null}
+  if(!FEAT.hand||--EV.left>0)return null;EV.left=HAND.gap[0]+(R()*(HAND.gap[1]-HAND.gap[0]+1)|0);return R()<HAND.rate?handPlan():null};
+ const P=net()?OL.dice(ask):ask();if(!P)return false;
+ if(net())OL.bump();G.phase='event';G.t=0;G.st=null;G.cast=0;acc=0;aim=ai=null;Object.assign(EV,{k:P.k,n:0,plan:P,end:0});
+ if(P.k==='land'){PG.land={...P.s,t:0};snd.pigeonCoo(1);turnText('肥鴿來了！','牠會在桌上走來走去')}
+ else if(P.k==='walk'){PG.walk=P.w;turnText('肥鴿散步中','被牠頂到會滑開')}
+ else{banner('巨手來了！',{flick:'彈指神功：小心桌邊',slap:'隨手拍桌：抓好！',sweep:'撥弄文具：有東西要過來了'}[P.k],HAND.warn*1000+250);$('#banner').classList.add('warn');turnText('巨手來了！','等牠鬧完再繼續');snd.whoosh()}
+ skillHud();return true}
+/* 巨手要做什麼：三選一，選不到合適的目標就改成拍桌 */
+function handPlan(){
+ const B=alive(),side=(x,y)=>{const d=[x,TW-x,y,TH-y],i=d.indexOf(Math.min(...d));return i},open=()=>{if(NB()>2)return true;buildRoute(G.b[1],true);const ok=route(G.b[0],G.b[1])<2900;RT=null;return ok},slap=()=>{const s=R()*4|0;return{k:'slap',side:s,x:[TW*.1,TW*.9,TW*rnd(.3,.7),TW*rnd(.3,.7)][s],y:[TH*rnd(.35,.65),TH*rnd(.35,.65),TH*.12,TH*.88][s]}},t=R()*3|0;
+ if(t===0){ // 彈指神功：靠桌邊的掩體或筆芯盒
+  const L=[...B,...STATICS.filter(o=>!o.fixed&&!OB[o.kind].roll)].sort((p,q)=>look(DALL,p.x,p.y)-look(DALL,q.x,q.y)),T=L[Math.min(R()*2|0,L.length-1)];if(!T)return slap();
+  const a=Math.atan2(TH/2-T.y,TW/2-T.x)+rnd(-.9,.9),d=rnd(...HAND.flick),P={k:'flick',side:side(T.x,T.y),x:T.x,y:T.y,a,d,w:rnd(-9,9)};
+  if(T.who!==undefined)return{...P,who:T.who};
+  for(let k=0;k<14;k++){const l=d*(1-k*.06),t=place(T.kind,T.x+Math.cos(a+k*.2*(k%2?1:-1))*l,T.y+Math.sin(a+k*.2*(k%2?1:-1))*l,T.a+rnd(-1,1));if(!roomFor(t,T))continue;const o=[T.x,T.y,T.a,T.parts];T.x=t.x;T.y=t.y;T.a=t.a;T.parts=t.parts;const ok=open();[T.x,T.y,T.a,T.parts]=o;if(ok)return{...P,o:T,to:t}}
+  return slap()}
+ if(t===1)return slap();
+ /* 撥弄文具：把橡皮擦或筆推向戰場中央；桌上沒有就從角落多推一塊橡皮擦進來 */
+ const pen=STATICS.find(o=>OB[o.kind].roll),er=STATICS.filter(o=>/^eraser/.test(o.kind)&&!o.fixed);let T=pen&&(!er.length||R()<.5)?pen:er[R()*er.length|0],add=0;
+ if(T===pen&&pen){const a=Math.atan2(TH/2-T.y,TW/2-T.x);if(Math.hypot(TH/2-T.y,TW/2-T.x)>120)return{k:'sweep',side:side(T.x,T.y),x:T.x,y:T.y,o:T,a,v:rnd(190,300)}}
+ if(!T||T===pen){const x=R()<.5?70:TW-70,y=R()<.5?60:TH-60;T=place('eraserS',x,y,R()*TAU);add=1}
+ for(let k=0;k<40;k++){const s=70+k*7,t=place(T.kind,TW/2+rnd(-s,s),TH/2+rnd(-s,s)*.7,T.a+rnd(-1.2,1.2));if(!roomFor(t,T))continue;STATICS.push(t);const ok=open();STATICS.pop();if(ok)return{k:'sweep',side:side(T.x,T.y),x:T.x,y:T.y,o:T,to:t,add}}
+ return slap()}
+/* 巨手真正碰到桌子的那一刻 */
+function handHit(){
+ const P=EV.plan,go=(b,a,d,w)=>{const v=slideV(b,d)/Math.sqrt(b.mass);b.vx+=Math.cos(a)*v;b.vy+=Math.sin(a)*v;b.w+=w;b.kick=1};
+ if(P.k==='flick'){if(P.who!==undefined){const b=G.b[P.who];if(!b.dead)go(b,P.a,P.d,P.w)}else shiftTo(P.o,P.to);snd.clack(.9);snd.thud(.6);shake=Math.max(shake,12);spray(P.x,P.y,18,['#fffaf0','#ffdf1f'],320,{up:260});pops.push({x:P.x,y:P.y,t:0,n:0,w:-1,s:'彈！',c:'#ffdf1f',f:'"PLB Brush","PLB Kai"'})}
+ else if(P.k==='slap'){const roll=()=>{jolt();return alive().map(b=>[b,R()*TAU,rnd(...HAND.slap),rnd(-5,5)])};for(const[b,a,d,w]of net()?OL.dice(roll):roll()){go(b,a,d,w);b.kick=2.4}
+  snd.giantHandSlam();shake=Math.max(shake,40);ringFx({x:P.x,y:P.y},420);spray(P.x,P.y,46,['#fffaf0','#e4dcc8','#d9d2c4'],420,{r0:8,r1:20,up:520,l:1});pops.push({x:P.x,y:P.y,t:0,n:0,w:-1,s:'碰！',c:'#c93b34',f:'"PLB Brush","PLB Kai"',k:1.4});for(const o of STATICS)o.wob=.22}
+ else{const o=P.o;if(P.add){STATICS.push(o);if(net())OL.all.push(o);o.g=obstacleModel(o);stage.add(o.g)}if(P.to)shiftTo(o,P.to,1);else{o.vx=Math.cos(P.a)*P.v;o.vy=Math.sin(P.a)*P.v}
+  snd.burst(900,.7,.45,.5,0,'bandpass',.12);snd.thud(.5);shake=Math.max(shake,8);spray(P.x,P.y,16,['#fffaf0','#e4dcc8'],260,{up:180});pops.push({x:P.x,y:P.y,t:0,n:0,w:-1,s:'唰！',c:'#5fb3cc',f:'"PLB Brush","PLB Kai"'})}
+ RT=null}
+function eventTick(dt){
+ const hand=EV.k!=='land'&&EV.k!=='walk',hit=Math.round(HAND.warn/STEP);
+ if(!EV.end){acc=Math.min(acc+dt,.06);while(acc>=STEP&&!EV.end){acc-=STEP;EV.n++;
+  if(hand&&EV.n===hit)handHit();
+  if(EV.k==='land'&&EV.n===480){const s=EV.plan.s,o=PG.o;pigeonAt(s.x,s.y,s.a);o.gone=0;PG.mode='on';PG.land=null;STATICS=STATICS.concat(o);snd.thud(.25);spray(s.x,s.y,10,['#ffffff','#d8dde6'],150,{up:140})}
+  pigeonStep(STEP,false);step(G.b,STEP,evLive);for(const b of G.b)if(b.vx||b.vy||b.w)keepOn(b);
+  if(EV.n>2400){for(const b of G.b.concat(STATICS.filter(o=>o.im)))b.vx=b.vy=b.w=0;PG.walk=null}
+  if(EV.n>(hand?hit+420:EV.k==='land'?620:60)&&!PG.walk&&!propsMoving()&&G.b.every(b=>b.dead||still(b)))EV.end=1}}
+ if(!EV.end)return;if(net()&&!OL.agree())return;
+ EV.k=EV.plan=null;EV.end=0;RT=null;$('#banner').classList.remove('warn');beginTurn()}
+
+/* ── 鴿子：撞擊反應、受驚飛走 ── */
+function pigeonHit(b,o,J,p){
+ const s=G.st;if(s&&!G.cast&&b.who===G.turn&&s.pw>PIGEON.scare&&J>PIGEON.hit){
+  PG.mode='away';PG.cd=PIGEON.cool+1;PG.walk=null;o.gone=1;STATICS=STATICS.filter(q=>q!==o);RT=null;PG.fly={x:o.x,y:o.y,a:o.a,t:0,d:Math.atan2(o.y-b.y,o.x-b.x)};
+  snd.pigeonCoo(1);snd.pigeonCoo(0);shake=Math.max(shake,14);stop=Math.max(stop,.06);spray(o.x,o.y,lowEnd?30:64,['#ffffff','#f4f7ff','#dfe5ee'],420,{r0:5,r1:13,up:620,l:1.5});burstAt(p,.8);
+  pops.push({x:o.x,y:o.y,t:-.35,n:0,w:-1,s:'咕哇!!',c:'#ffffff',f:'"PLB Brush","PLB Kai"',k:1.45,dy:50});return}
+ if(clock-(PG.say||-9)>.35){PG.say=clock;snd.pigeonCoo(0);pops.push({x:o.x,y:o.y,t:0,n:0,w:-1,s:'咕？',c:'#dfe5ee',f:'"PLB Brush","PLB Kai"',k:.62})}}
+/* 俯視看得清楚的肥鴿：身體、會點的頭、會拍的翅膀、會走的腳 */
+function pigeonModel(){
+ const G0=new THREE.Group(),part=(f,x,y,z)=>{const k=new Kit(),g=new THREE.Group();f(k);g.add(k.build(M_VC,INK2));g.position.set(x,y,z);G0.add(g);return g};
+ const body=part(k=>{k.sp(27,'#98a2b3',-4,0,0,1.42,.98,1.12,18);k.sp(20,'#5fa08c',20,5,0,1.02,1.05,1.12,14);k.sp(14,'#8f6bb0',25,-3,0,.95,.9,1.15,12);k.at(-46,2,0,0,()=>k.rb(38,30,7,6,'#5c6676',0,-3,0,1.4),0,.12);k.at(-60,1,0,0,()=>k.box(7,7.6,30,'#2c323d',0,-3,0),0,.12)},0,34,0);
+ const head=part(k=>{k.sp(13,'#717e94',0,0,0,1.08,1.02,1,14);k.bar([10,-1,0],[24,-5,0],3.4,'#3a3f4a',7,1.4);k.sp(3.6,'#ffffff',12,2.5,0,1.1,.7,1.2,8);for(const s of[-1,1]){k.sp(4.3,'#ff8a2a',5,3.5,s*10.4,1,1,.5,10);k.sp(2.1,'#15091f',5.6,3.5,s*12.2,1,1,.5,8)}},32,58,0);
+ const wing=s=>part(k=>{k.sp(20,'#aeb7c6',-10,0,s*3,1.75,.3,.72,14);k.at(-14,5.4,s*4,0,()=>{k.box(9,2,25,'#2c323d',-2,0,0);k.box(8,2,22,'#2c323d',-19,0,0)});k.sp(9,'#dfe5ee',-38,-1,s*2,1.7,.3,.7,10)},2,42,s*24);
+ const leg=s=>part(k=>{k.bar([0,0,0],[2,-20,0],2.6,'#e0604a',6);for(const a of[-.5,0,.5])k.bar([2,-20,0],[14*Math.cos(a),-21,14*Math.sin(a)],2,'#e0604a',5,1.2);k.bar([2,-20,0],[-6,-21,0],1.8,'#e0604a',5,1.2)},0,22,s*11);
+ G0.userData={body,head,wl:wing(-1),wr:wing(1),ll:leg(-1),lr:leg(1)};G0.visible=false;return G0}
+/* 每秒 12 格的頓挫動作：位置、點頭、腳步都卡在格子上 */
+function pigeonDraw(dt){
+ const m=PG.m;if(!m)return;const u=m.userData,q=Math.floor(clock*PIGEON.fps)/PIGEON.fps,o=PG.o;let y=0,flap=0,vis=true;
+ if(PG.land){PG.land.t+=dt;const k=clamp(PG.land.t/.8,0,1),e=Math.floor(k*10)/10;m.position.set(PG.land.x-Math.cos(PG.land.a)*(1-e)*520,(1-e)**1.6*620,PG.land.y-Math.sin(PG.land.a)*(1-e)*520);m.rotation.y=-PG.land.a;flap=1}
+ else if(PG.mode==='on'){if(PG.q!==q||!m.visible){PG.q=q;m.position.set(o.x,0,o.y);m.rotation.y=-o.a}}
+ else if(PG.fly){const f=PG.fly;f.t+=dt;const e=Math.floor(f.t*PIGEON.fps)/PIGEON.fps;m.position.set(f.x+Math.cos(f.d)*e*560,e*e*620+e*140,f.y+Math.sin(f.d)*e*560);m.rotation.y=-f.d;flap=1;if(f.t<.5&&R()<.5)spray(f.x+Math.cos(f.d)*e*560,f.y+Math.sin(f.d)*e*560,1,['#ffffff'],80,{z:120,r0:5,r1:9,l:1.1});if(f.t>1.5)PG.fly=null}
+ else vis=false;
+ m.visible=vis;if(!vis)return;const w=!!PG.walk&&!(PG.walk.wait>0)&&!flap,g=Math.floor(q*PIGEON.fps),idle=!w&&!flap,pk=idle&&Math.sin(q*.9+2)>.35;
+ u.wl.rotation.x=flap?(g%2?-1.05:.75):0;u.wr.rotation.x=flap?(g%2?1.05:-.75):0;u.wl.position.y=u.wr.position.y=flap?48:42;
+ u.head.position.set(32+(w?(g%2?7:-3):0)+(pk&&g%3?9:0),58+(pk?(g%3?-34:0):0)+(w&&g%2?-2:0),0);u.head.rotation.z=pk&&g%3?-.9:0;u.head.rotation.y=idle&&!pk?[0,.55,.55,0,-.5,-.5][Math.floor(q*1.4)%6]:0;
+ u.body.rotation.z=pk&&g%3?-.16:0;u.body.position.y=34+(w&&g%2?2.4:0);u.ll.rotation.z=w?(g%4<2?.6:-.5):flap?1:0;u.lr.rotation.z=w?(g%4<2?-.5:.6):flap?1:0}
+
+/* ── 巨手的畫面：半透明大手影子，粗黑外框＋網點 ── */
+const handArt={};
+function handPic(k){
+ if(handArt[k])return handArt[k];const S=640,c=mk(S,S),g=c.getContext('2d');g.translate(S*.42,S/2);g.lineCap=g.lineJoin='round';
+ /* 手指朝右：[起點, 關節, 指尖, 粗細] */
+ const F={slap:[[[60,-96],[170,-128],[262,-138],54],[[84,-34],[210,-46],[316,-44],58],[[84,30],[206,38],[304,46],56],[[62,90],[166,116],[238,134],46],[[-30,-110],[36,-196],[104,-226],58]],
+  flick:[[[60,-70],[190,-92],[318,-64],58],[[80,-6],[150,30],[80,58],58],[[70,48],[126,86],[56,104],54],[[40,92],[92,126],[26,136],46],[[-30,-104],[60,-150],[150,-104],56]],
+  sweep:[[[60,-86],[176,-96],[280,-84],54],[[84,-28],[214,-28],[322,-18],58],[[84,32],[208,42],[306,54],56],[[62,90],[166,114],[240,132],46],[[-20,-100],[70,-150],[150,-146],54]]}[k];
+ const draw=(grow,col)=>{g.strokeStyle=g.fillStyle=col;for(const[a,b,d,w]of F){g.lineWidth=w+grow*2;g.beginPath();g.moveTo(...a);g.quadraticCurveTo(...b,...d);g.stroke()}g.beginPath();g.ellipse(-10,0,118+grow,122+grow,0,0,TAU);g.fill();g.lineWidth=156+grow*2;g.beginPath();g.moveTo(-60,0);g.lineTo(-420,10);g.stroke()};
+ g.save();g.translate(14,16);draw(16,'#0d050466');g.restore();draw(13,'#1d110b');draw(0,'#8a5a40');
+ const d=mk(S,S),h=d.getContext('2d'),q=PT.rnd(3);for(let i=0;i<430;i++){const x=q()*S,y=q()*S,k=(x+y*1.300)/(S*2.300)+(q()-.5)*.35;PT.daub(h,x,y,(q()-.5)*.9,40+q()*90,8+q()*18,k<.38?[214,160,112]:k<.62?[150,98,72]:[78,44,48],.6,q)} // 【手繪】
+ g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-atop';g.globalAlpha=.8;g.drawImage(d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.translate(S*.42,S/2);g.strokeStyle='#1d110b';g.lineWidth=9;for(const y of[-62,0,60]){g.beginPath();g.moveTo(66,y);g.quadraticCurveTo(84,y+2,96,y-4);g.stroke()}
+ return handArt[k]=c}
+function handDraw(c){
+ if(G.phase!=='event'||!EV.plan||EV.k==='land'||EV.k==='walk')return;const P=EV.plan,t=EV.n*STEP,W=HAND.warn,p=toScreen(P.x,P.y,30),o=toScreen(...[[-400,P.y],[TW+400,P.y],[P.x,-400],[P.x,TH+400]][P.side],30),d=Math.hypot(p.x-o.x,p.y-o.y)||1,ux=(p.x-o.x)/d,uy=(p.y-o.y)/d,S=clamp(Math.min(V.w,V.h)*.82,260,620);
+ const q=calm?t:Math.floor(t*12)/12; // 手也用 12 格的頓挫感
+ let in0=q<W?.62+.2*Math.min(1,q/W*1.6):1,off=0,rot=0;if(q>=W){const e=q-W;if(P.k==='sweep'){off=clamp(e/.35,0,1)*S*.7;rot=-.35+clamp(e/.35,0,1)*.9}if(e>.32)in0=1-clamp((e-.32)/.4,0,1)*1.1;if(P.k==='flick')rot=e<.1?.35:-.1}else if(P.k==='flick')rot=.25;
+ if(in0<=0)return;const L=S*.72*(1-in0)*1.6,a=Math.atan2(uy,ux),tip=S*.46;c.save();c.globalAlpha=q<W?(calm?.5:Math.floor(t*8)%2?.62:.36):.86;c.translate(p.x-ux*(L+tip*.55)-uy*(P.k==='sweep'?off-S*.3:0),p.y-uy*(L+tip*.55)+ux*(P.k==='sweep'?off-S*.3:0));c.rotate(a+rot);const z=q<W?1.12:1;c.scale(z,z*(Math.abs(a)>Math.PI/2?-1:1));c.drawImage(handPic(P.k),-S*.42,-S/2,S,S);c.restore()}
+/* ═════════【巨手】【鴿子】結束 ═════════ */
+</script><!-- 換手時的事件：巨手與大肥鴿 -->
+<script>
+/* ui.js ─ 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 */
+'use strict';
 /* ───────── 選單：選筆芯盒 / 改造 / 書桌 ───────── */
 const UI={who:0,pane:'pick'};
 const BODY=['','#2f7fe0','#e2483f','#f08322','#f2cf2e','#46ab5c','#26bcc0','#8b55c9','#ff6fae','#33363c','#f4f2ea'];
@@ -4816,115 +5029,6 @@ $('#gacha').addEventListener('click',e=>{const t=e.target.closest('button');if(e
  if(t.id==='gclose')closeGacha();else if(t.id==='g1'||t.id==='glever')draw(1);else if(t.id==='g10')draw(10);else if(t.id==='gok'){gachaPrize(null);gachaShow();$('#gacha .gbtn:not(:disabled),#gclose').focus({preventScroll:true})}});
 addEventListener('keydown',e=>{if(e.key!=='Escape'||$('#gacha').hidden)return;if(!$('#gprize').hidden)$('#gok').click();else closeGacha()});
 
-PT.ui(); // 【手繪】先把面板、按鈕刷好
-function boot(d){
- if(d&&Array.isArray(d.build)){d.build.slice(0,4).forEach((b,i)=>G.build[i]=fix(b));G.mode=d.mode;G.map=d.map}
- legal();
- try{init3D()}catch(e){$('#nogl').hidden=false;return}
- newMap();buildSprites();buildStage();resize();new ResizeObserver(()=>{resize();if(!$('#menu').hidden)pane();else if(!$('#over').hidden)hero(+$('#hero').dataset.w)}).observe($('#stage'));
- G.b=START.map((q,i)=>makeBody(i,q));initSkillFx();buildAuras();if(G.view0){setView(G.view0);Object.assign(VW,VT)}$('#vhint').hidden=!!G.hint;hud();pane();
- if(d&&d.live&&Array.isArray(d.score)){Object.assign(G,{score:d.score,round:d.round,first:d.first,live:true,sp:Array.isArray(d.sp)?d.sp.map(v=>clamp(+v||0,0,100)):Array(NB()).fill(50)});$('#menu').hidden=true;const o=CLASS_RULES.find(q=>q.id===d.rule);if(o){RULE=o;G.ruled=1}if(FEAT.swap&&Array.isArray(d.used)){usedMapIds=d.used.filter(q=>MAPS.some(M=>M.id===q));if(MAPS.some(M=>M.id===d.mid))SW.id=d.mid}newRound()}
- if(document.fonts&&document.fonts.load)['PLB Spray','PLB Tag','PLB Num','PLB Brush','PLB Kai'].forEach(n=>document.fonts.load('40px "'+n+'"','淘汰飛掉順P1').catch(()=>{}));document.fonts.load('700 20px "LXGW WenKai TC"','好無聊幾點下課超過線就是我的橡皮擦小明美正').then(f=>{if(!f.length)return;art.clear();thumbs.length=0;spinK='';buildSprites();buildStage();if(!$('#menu').hidden)pane()}).catch(()=>{});
- if(CLOUD.local)dailyCheck(); // 【補給包】有帳號的在登入後才檢查
- requestAnimationFrame(frame);
-}
-
-/* ───────── 技能特效：殘影、氣流圈、護盾、粒子 ───────── */
-let SF=null,auras=[],skTrails=[],ghosts=[];
-const FXK={flow:9,spark:9,wind:10,mist:11};
-const auraMat=()=>new THREE.ShaderMaterial({...fxBlend,side:THREE.DoubleSide,uniforms:{t:uTR,k:{value:0},a:{value:0},c:{value:new THREE.Color()},b:{value:brushT}},vertexShader:'varying vec2 u;varying vec3 p;void main(){u=uv;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`uniform float t,a;uniform int k;uniform vec3 c;uniform sampler2D b;varying vec2 u;varying vec3 p;void main(){float al=0.;vec3 o=c;
- if(k==1){float n=texture2D(b,vec2(u.x*.6+t*.05,u.y*.4)).g,s=smoothstep(.44,.5,fract(u.x*14.+u.y*1.4-t*.7)),e=smoothstep(.12,.0,u.y)+smoothstep(.8,1.,u.y)*1.2;al=clamp(.34+s*.3+e*.7+(n-.5)*.5,0.,1.);o=mix(c*.75,vec3(1.35),e*.7+smoothstep(.93,1.,sin(u.x*12.-t*5.))*.8);}
- else if(k==2){vec2 q=u*2.-1.;float r=length(q),g=atan(q.y,q.x),n=texture2D(b,vec2(g*.32+t*1.5,r*.55)).g,m=texture2D(b,vec2(g*.32+t*2.3,r*1.1+.4)).b;al=smoothstep(.5,.62,n*.6+m*.4)*smoothstep(.34,.55,r)*smoothstep(1.,.78,r)+smoothstep(.05,.0,abs(r-.9))*.5*smoothstep(.45,.6,m);o=c*1.25;}
- else{vec2 q=u*2.-1.;float r=length(q),n=texture2D(b,vec2(atan(q.y,q.x)*.3+t*.2,r*.4)).g;al=(smoothstep(.09,.0,abs(r-.8-.05*sin(t*6.)))+smoothstep(.95,.35,r)*.4)*(.6+n*.6);o=c*1.3;}
- al*=a;if(al<.01)discard;gl_FragColor=vec4(o,al);
- #include <colorspace_fragment>
- }`});
-/* 沿著盒子外框立起來的一圈牆 */
-function wallGeo(w,h,r,H){const P=rrect(w,h,r).getPoints(5),n=P.length,v=[],u=[],ix=[];let L=0;for(let i=0;i<=n;i++){const p=P[i%n],q=P[(i+n-1)%n];if(i)L+=Math.hypot(p.x-q.x,p.y-q.y);v.push(p.x,0,p.y,p.x,H,p.y);u.push(L,0,L,1);if(i<n)ix.push(i*2,i*2+1,i*2+2,i*2+2,i*2+1,i*2+3)}for(let i=0;i<u.length;i+=2)u[i]/=L;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);return g}
-/* 拖尾：有幾個盒子就準備幾條 */
-function moreTrails(){while(trails.length<NB()){const t=new Trail();scene.add(t.group);trails.push(t)}while(skTrails.length<NB()){const t=new Trail(lowEnd?60:110);scene.add(t.group);skTrails.push(t)}}
-function initSkillFx(){moreTrails();for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({...fxBlend,color:'#fff',fog:false}));m.visible=false;m.renderOrder=6;scene.add(m);ghosts.push({m,t:9,s:null})}}
-/* 換盒時重做貼合外形的護盾與殘影形狀 */
-function buildAuras(){for(const a of auras){scene.remove(a.g);a.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});a.shape.dispose()}
- auras=G.build.slice(0,NB()).map(b=>{const K=LEAD_BOX_TYPES[b.k],com=statsOf(b).com,g=new THREE.Group(),wall=new THREE.Mesh(wallGeo(K.w+26,K.h+26,15,hOf(b)+20),auraMat()),disc=new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),auraMat());wall.position.x=-com;wall.renderOrder=23;disc.renderOrder=5;disc.position.y=5;g.add(wall,disc);wall.scale.setScalar(RULE.size);wall.position.x*=RULE.size;g.visible=false;scene.add(g);const shape=new THREE.ShapeGeometry(rrect(K.w+6,K.h+6,8),4);shape.rotateX(-Math.PI/2);shape.translate(-com,0,0);return{g,wall,disc,shape,a:0,last:null}})}
-function skillFxStep(dt){
- G.b.forEach((b,i)=>{const s=b.sk&&(b.used||b.keep)?b.sk:null,run=s&&G.phase==='move'&&!G.cast&&G.turn===i&&b.dead!=='break',k=run?FXK[s.fx]||0:0,T=skTrails[i];if(k)T.col=s.col;
-  T.step(dt,k?{x:b.x-TW/2,y:b.dead==='fall'?b.z:0,z:b.y-TH/2,vx:b.vx,vz:b.vy,hh:b.hh+4,hw:b.hw,a:b.a}:null,k||T.k);
-  const A=auras[i];if(k&&A&&Math.hypot(b.vx,b.vy)>90&&(!A.last||Math.hypot(b.x-A.last[0],b.y-A.last[1])>(s.fx==='flow'?30:54))){A.last=[b.x,b.y];const h=ghosts.reduce((p,q)=>q.t>p.t?q:p);h.t=0;h.m.geometry=A.shape;h.m.scale.setScalar(RULE.size);h.m.material.color.set(s.col);h.m.position.set(b.x-TW/2,8,b.y-TH/2);h.m.rotation.y=-b.a}
-  /*【零件】橡皮筋蓄能器：紅、綠、藍錯開的殘影 */
-  const rgb=!k&&b.pt.rgb&&G.phase==='move'&&!G.cast&&G.turn===i&&b.dead!=='break';if(rgb&&A&&Math.hypot(b.vx,b.vy)>120&&(!A.last||Math.hypot(b.x-A.last[0],b.y-A.last[1])>26)){A.last=[b.x,b.y];A.c=((A.c||0)+1)%3;const v=Math.hypot(b.vx,b.vy),e=(A.c-1)*9,h=ghosts.reduce((p,q)=>q.t>p.t?q:p);h.t=0;h.m.geometry=A.shape;h.m.scale.setScalar(RULE.size);h.m.material.color.set(['#ff1f4a','#2aff7a','#2a7cff'][A.c]);h.m.position.set(b.x-TW/2-b.vy/v*e,8,b.y-TH/2+b.vx/v*e);h.m.rotation.y=-b.a}
-  if(!k&&!rgb&&A)A.last=null});
- for(const h of ghosts)h.t+=dt;for(const o of STATICS)if(o.hop)o.hop=Math.max(0,o.hop-dt/.44)}
-function skillFxDraw(){
- G.b.forEach((b,i)=>{const A=auras[i];if(!A)return;const on=b.sk&&!b.dead&&!KO.now;A.a+=((on?1:0)-A.a)*.18;A.g.visible=A.a>.02;if(!A.g.visible)return;const s=b.sk||A.s;A.s=s;A.g.position.set(b.x-TW/2,Math.max(0,b.z||0),b.y-TH/2);A.g.rotation.y=-b.a;const sh=s.fx==='shield',wd=s.fx==='wind',W=A.wall,D=A.disc,ghost=b.ghost?.55:1; // 【線上】
-  W.visible=sh;D.visible=!sh||true;const r=b.r*(wd?1.85:sh?1.5:1.55);D.scale.set(r,1,r);D.rotation.y=wd?0:b.a;for(const[m,k,a]of[[W,1,.95],[D,wd?2:3,sh?.5:wd?.9:.85*ghost]]){m.material.uniforms.k.value=k;m.material.uniforms.a.value=a*A.a;m.material.uniforms.c.value.set(s.col)}});
- for(const h of ghosts){const k=1-h.t/.42;h.m.visible=k>0&&!KO.now;if(k>0)h.m.material.opacity=k*.72}
- skTrails.forEach(t=>t.draw(cam.quaternion));
- G.b.forEach((b,i)=>{if(b.ghost&&!b.dead)models[i][0].position.y+=calm?6:6+4*Math.sin(clock*7)})} // 穿透中的盒子微微浮起
-/* 一次噴一堆粒子：fire=亮點，其餘是粉塵 */
-function spray(x,y,n,cols,v,o={}){for(let i=0;i<n;i++){const a=R()*TAU,s=v*(.25+R()*.75);sparks.push({x:x+(o.w?(R()-.5)*o.w:0),y:y+(o.h?(R()-.5)*o.h:0),z:o.z||8,vx:Math.cos(a)*s,vy:Math.sin(a)*s,vz:rnd(80,o.up||320),t:0,l:rnd(.3,o.l||.8),r:rnd(o.r0||2,o.r1||5),fire:!!o.fire,c:pick(cols)})}}
-const ringFx=(b,r)=>sparks.push({x:b.x,y:b.y,z:12,vx:0,vy:0,vz:0,t:0,l:.34,r,ring:1});
-const SKFX={
- flow(b,s){spray(b.x,b.y,34,[s.col,'#ffffff'],420,{fire:1,up:260});ringFx(b,190)},
- spark(b,s){spray(b.x,b.y,44,[s.col,'#ffffff','#ffdf1f'],460,{fire:1,up:420});ringFx(b,170)},
- wind(b){spray(b.x,b.y,30,['#ffffff','#dff4ff'],420,{r0:6,r1:13,up:160});ringFx(b,230)},
- mist(b,s){spray(b.x,b.y,40,[s.col,'#ffffff'],300,{r0:8,r1:17,up:200,l:1})},
- shield(b,s){spray(b.x,b.y,40,[s.col,'#ffffff','#ffd98a'],380,{fire:1,up:460});ringFx(b,200)},
- crumb(b,s){spray(b.x,b.y,46,['#ffffff','#7fb4f0','#ffb3c6',s.col],260,{fire:1,r0:3,r1:6,up:520,l:1.1})},
- leads(b,s,yo){const[x,y]=toward(b,yo),a=Math.atan2(y,x),K=LEAD_BOX_TYPES[b.k].ld||'#22242b';for(let i=0;i<46;i++){const t=a+rnd(-.24,.24),v=rnd(700,1500);leads.push({x:b.x+x*b.hw,y:b.y+y*b.hw,z:14+R()*12,c:Array.isArray(K)?pick(K):K,vx:Math.cos(t)*v,vy:Math.sin(t)*v,vz:rnd(40,330),a:t,w:rnd(-7,7),p:rnd(-.3,.3),l:rnd(34,70)})}if(leads.length>320)leads.splice(0,leads.length-320);spray(b.x+x*60,b.y+y*60,26,['#ffffff','#ffd98a'],420,{fire:1});shake=Math.max(shake,9)},
- pull(b,s,yo){for(let i=0;i<46;i++){const k=R(),[x,y,d]=toward(yo,b);sparks.push({x:yo.x+x*d*k+rnd(-30,30),y:yo.y+y*d*k+rnd(-30,30),z:rnd(8,40),vx:x*rnd(500,1100),vy:y*rnd(500,1100),vz:rnd(0,200),t:0,l:rnd(.3,.7),r:rnd(2,5),fire:1,c:pick([s.col,'#fff6b0'])})}ringFx(yo,170)},
- slap(b){dropCrumbs(...(solid(TW/2,TH/2)?[TW/2,TH/2]:[b.x,b.y]),1100);for(const q of MAP.slabs){const n=Math.round((lowEnd?46:110)*q[2]*q[3]/(TW*TH));spray(q[0]+q[2]/2,q[1]+q[3]/2,n,['#fffaf0','#f1ead8','#e4dcc8'],190,{w:q[2]*.94,h:q[3]*.94,r0:11,r1:30,up:560,l:1.15});spray(q[0]+q[2]/2,q[1]+q[3]/2,Math.round(n*.8),['#ffffff','#2f6fd0','#ffb3c6','#d9d2c4'],150,{w:q[2]*.94,h:q[3]*.94,fire:1,r0:2.5,r1:5.5,up:760,l:1.2})}
-  sparks.push({x:TW/2,y:TH/2,z:14,vx:0,vy:0,vz:0,t:0,l:.5,r:Math.min(TW,TH)*.95,ring:1});shake=Math.max(shake,44);for(const b of G.b)b.kick=3.2;for(const o of STATICS)o.wob=.25}};
-function skillShow(b,s,own){SF={b,s,own,t0:clock,big:s.fx==='slap'};stop=.17;snd.skill(s.snd);if(own!==s)snd.skill(own.snd);SKFX[s.fx](b,s,nearestFoe(b));if(s.fx!=='slap')shake=Math.max(shake,6)}
-/* 疊在畫面上的演出：定格閃光、集中線、技能名稱／「碰！」大字 */
-function skillAfter(c){
- if(!SF||KO.now||CH.now||G.paused)return;const t=clock-SF.t0,{b,s,own}=SF,W=V.w,H=V.h,p=toScreen(b.x,b.y),D=SF.big?1.05:1;if(t>D){SF=null;return}
- if(!calm){if(t<.09){c.globalAlpha=.72*(1-t/.09);c.fillStyle=s.col;c.fillRect(0,0,W,H);c.globalAlpha=1}if(t<.26)koRays(c,SF.big?W/2:p.x,SF.big?H/2:p.y,.13,44,Math.floor(t*16)+5,.9)}
- const e=clamp(t/.12,0,1),x=clamp((t-D+.16)/.16,0,1),k=1-Math.pow(1-e,3),bt=Math.floor(t*12);
- if(SF.big){const z=t<.1?2.7-17*t:1;c.save();c.globalAlpha=1-x;tagText(c,'碰！',W/2,H*.5,Math.min(W*.34,H*.52),{a:-.09+(calm?0:bt%2?.02:-.02),k:z,j:bt%2?.02:-.02,dots:t>.1,drip:clamp((t-.12)*2.4,0,1)});c.restore();return}
- /* 名稱橫條：從出手方那一側甩進來 */
- const L=teamOf(b.who)===0,h=clamp(H*.12,52,86),y=clamp(p.y+(p.y>H*.55?-1:1)*(b.r*V.s+h*1.1),h*.9,H-h*.9),dx=(1-k)*(L?-W:W)+x*x*(L?W:-W),n=(own!==s?own.n+'：':'')+s.n;c.save();c.translate(dx,y);c.rotate(-.035);
- poly(c,[[-60,-h/2+7],[W+60,-h/2+7],[W+60,h/2+9],[-60,h/2+9]]);c.fillStyle=s.col;c.fill();poly(c,[[-60,-h/2],[W+60,-h/2],[W+60,h/2],[-60,h/2]]);c.fillStyle='#15091f';c.fill();
- let f=h*.8;c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.font=`${f}px "PLB Brush","PLB Kai",${SANS}`;const w=c.measureText(n).width;if(w>W*.86){f*=W*.86/w;c.font=`${f}px "PLB Brush","PLB Kai",${SANS}`}const cx=clamp(p.x,w/2+20,W-w/2-20);const X=w>W*.86?W/2:cx;c.fillStyle='#1d110b';c.fillText(n,X+4,h*.04+4);c.fillStyle=s.col==='#2f8cff'||s.col==='#3b6bff'||s.col==='#5a6478'?'#fff':s.col;c.fillText(n,X,h*.04);c.restore()}
-
-/* ───────── SP 條與技能按鈕 ───────── */
-/* 左右兩顆技能按鈕各代表誰：1v1 就是 P1、P2；2v2 是該隊正要出手（或下一個出手）的人。
-   和電腦搭檔時左邊固定是你，出局後才換成看隊友 */
-function skillSlot(t){
- if(!teams())return t;if(G.mode==='team'&&t===0&&G.b[0]&&!G.b[0].dead)return 0;
- let i=G.turn;for(let k=0;k<4;k++,i=(i+1)%4)if(teamOf(i)===t&&G.b[i]&&!G.b[i].dead)return i;return t}
-function spBar(e,i){const v=G.sp[i],cost=skillOf(G.b[i]).cost;e.querySelector('.sp i').style.transform=`scaleX(${v/SP.max})`;e.querySelector('.sp u').style.left=cost+'%';e.querySelector('.sp').classList.toggle('ok',v>=cost)}
-function skillHud(){
- if(teams())document.querySelectorAll('.tm .rw').forEach(e=>{const i=+e.dataset.i;if(G.b[i])spBar(e,i);e.classList.toggle('on',G.turn===i&&!!G.b[i]&&!G.b[i].dead&&(G.phase==='aim'||G.phase==='move'))});
- [0,1].forEach(t=>{const i=skillSlot(t),b=G.b[i],q=$('#sk'+(t+1));if(!b)return;const s=skillOf(b),v=G.sp[i],ok=v>=s.cost;if(!teams())spBar($('#p'+(t+1)),i);q.dataset.i=i;const no=teams()?String(SEAT[i]):'';const nb=q.querySelector('b');if(nb.dataset.no!==no)nb.dataset.no=no;
-  const mine=G.phase==='aim'&&G.turn===i&&!isBot(i)&&!isFar(i),arm=b.sk&&b.sk.when==='shot'&&!b.used,st=b.used&&b.sk?'use':b.keep?'keep':arm?'arm':ok?(mine?'go':'ok'):'no'; // 【線上】
-  if(q.dataset.st!==st)q.dataset.st=st;q.disabled=!(mine&&(st==='go'||arm&&!b.lotto));
-  q.querySelector('b').textContent=b.lotto&&b.sk?b.sk.n:s.n;q.querySelector('.pw').style.transform=`scaleX(${clamp(v/s.cost,0,1)})`;
-  q.querySelector('small').textContent=st==='use'?'發動中':st==='keep'?'護身中':arm?(b.lotto?'就緒，發射吧':'就緒，再按取消'):ok?(mine?(TAP.matches?'點一下發動':'空白鍵發動'):'就緒'):`SP ${Math.floor(v)}／${s.cost}`})}
-const TAP=matchMedia('(hover:none) and (pointer:coarse)');
-for(const q of[$('#sk1'),$('#sk2')])q.onclick=()=>{snd.init();const i=+q.dataset.i||0;if(!isBot(i)&&!isFar(i))useSkill(i);q.blur()}; // 【線上】
-addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||G.paused||/INPUT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();if(KO.now||CH.now||isAI()||isFar(G.turn))return;snd.init();useSkill(G.turn)}); // 【線上】
-
-/* ───────── 自由視角：滑鼠中鍵、滾輪、手機雙指 ───────── */
-const VG={m:null,x:0,y:0,last:0,T:new Map(),d:0,on:false,tap:0,mv:0};
-const hintOff=()=>{const h=$('#vhint');if(h&&!h.hidden){h.hidden=true;G.hint=1;save()}};
-const turnView=(dx,dy)=>{const k=2.9/Math.min(V.w,V.h);setView({y:VT.y-dx*k,p:VT.p+dy*k*.8});hintOff()};
-/* 縮放時朝游標指的位置靠過去 */
-const zoomView=(f,sx,sy)=>{const z0=VT.z,z=clamp(z0*f,.32,1.6);if(z===z0)return;if(MAP.big){setView({z});hintOff();return}const q=fromScreen(sx,sy),k=1-z/z0;setView({z,x:VT.x+(q.x-TW/2-pose.t.x)*k,k:VT.k+(q.y-TH/2-pose.t.z)*k});hintOff()};
-const resetView=()=>{camera.free=0;VT.y=VW.y=((VT.y+Math.PI)%TAU+TAU)%TAU-Math.PI;setView(VIEW0);save()};
-cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});cv.addEventListener('auxclick',e=>e.preventDefault());
-cv.addEventListener('pointerdown',e=>{
- if(e.pointerType==='touch'){VG.T.set(e.pointerId,[e.clientX,e.clientY]);if(VG.T.size===2){PAN.id=null;if(ptr!==null)drop(false);AT.ptr=null;AT.drag=0;VG.on=true;VG.d=0;VG.mv=0}return}
- if(e.button!==1||ptr!==null)return;e.preventDefault();const n=performance.now();if(n-VG.last<320&&VG.mv<6){VG.last=0;resetView();return}VG.last=n;VG.m=e.pointerId;VG.x=e.clientX;VG.y=e.clientY;VG.mv=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}cv.classList.add('grabbing')});
-cv.addEventListener('pointermove',e=>{
- if(VG.m===e.pointerId){const dx=e.clientX-VG.x,dy=e.clientY-VG.y;VG.x=e.clientX;VG.y=e.clientY;VG.mv+=Math.abs(dx)+Math.abs(dy);turnView(dx,dy);return}
- const o=VG.T.get(e.pointerId);if(!o)return;if(VG.on&&VG.T.size===2){const L=[...VG.T.values()],c=()=>[(L[0][0]+L[1][0])/2,(L[0][1]+L[1][1])/2,Math.hypot(L[0][0]-L[1][0],L[0][1]-L[1][1])],a=c();o[0]=e.clientX;o[1]=e.clientY;const b=c(),r=cv.getBoundingClientRect();turnView(b[0]-a[0],b[1]-a[1]);if(a[2]>30&&b[2]>30)zoomView(a[2]/b[2],b[0]-r.left,b[1]-r.top)}else{o[0]=e.clientX;o[1]=e.clientY}});
-const viewUp=e=>{if(VG.m===e.pointerId){VG.m=null;cv.classList.remove('grabbing');save()}if(VG.T.delete(e.pointerId)&&!VG.T.size){if(VG.on)save();VG.on=false}};
-cv.addEventListener('pointerup',viewUp);cv.addEventListener('pointercancel',viewUp);
-cv.addEventListener('wheel',e=>{e.preventDefault();if(ptr!==null||G.paused||e.ctrlKey&&0)return;const r=cv.getBoundingClientRect(),d=e.deltaMode===1?e.deltaY*18:e.deltaY;zoomView(Math.exp(clamp(d,-160,160)*.0016),e.clientX-r.left,e.clientY-r.top);clearTimeout(VG.w);VG.w=setTimeout(save,400)},{passive:false});
-$('#vreset').onclick=resetView;
-function earn(n){G.coins=Math.min(99999,G.coins+n);save();snd.coin();return n}
 function shopPane(el){
  const eq=G.fx[UI.who];if(!UI.fxv)UI.fxv=eq;
  el.innerHTML=`<div class="wal"><b><i class="coin"></i>${G.coins}</b><small>單人贏一回合 ${PAY.round}、親手淘汰電腦再加 ${PAY.ko}、贏整場 ${PAY.win}，輸了也有 ${PAY.lose}。雙人對戰也能賺。</small></div><div class="fxs">`+FXS.map(f=>{const own=G.own.includes(f.id),on=eq===f.id,no=!own&&G.coins<f.c;
@@ -4934,151 +5038,6 @@ function shopClick(d){
  if(d.fxv)UI.fxv=d.fxv;
  else if(d.buy){const f=FXS[fxi(d.buy)];if(G.own.includes(f.id)||G.coins<f.c)return;G.coins-=f.c;G.own.push(f.id);G.fx[UI.who]=UI.fxv=f.id;snd.coin();toast(`買到「${f.n}」，已經幫 ${label(UI.who)} 裝上`)}
  else if(d.eq){G.fx[UI.who]=UI.fxv=d.eq}}
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1900)}
-
-/* ═════════【線上對戰】開始 ═════════
- * 規則：房主說了算，平常只傳「誰做了什麼」，兩邊各自用同一套物理演出來。
- *   房主擺好整張桌子 → START_MATCH（第 1 局）／NEXT_ROUND（之後每局，帶新的 mapId）
- *   輪到的人出手     → SKILL（技能）、LAUNCH（發射）、AFTERTOUCH（滑行中轉向）、TIMEOUT（超時）
- *   全部停下         → 房主送 SYNC_STATE，加入的人照著校正後才換手
- * k 是這場比賽的第幾個動作，n 是這一手的第幾個物理步；兩邊用 k 算出同樣的亂數，所以暴衝和拍桌也會一樣歪 */
-const net=()=>G.mode==='net', isFar=i=>G.mode==='net'&&i!==NET.me; // isFar：這個座位是對方在操作
-const OL={k:0,n:0,seed:0,first:0,want:0,sentAt:0,q:[],ev:[],sync:new Map(),round:null,fix:null,done:0,all:[],bak:null,ready:[0,0],again:[0,0],got:0,tip:'',
- num:(v,a,b,d=0)=>Number.isFinite(v)?clamp(v,a,b):d,
- /* 用「這場的種子＋第幾個動作」當亂數，f 執行完就換回來 */
- dice(f){const o=RNG,s=seeded((this.seed^Math.imul(this.k+1,2654435761))>>>0);s();s();RNG=s;try{return f()}finally{RNG=o}},
-
- /* ── 選角 ── */
- pack(i){const b=G.build[i];return{type:'SELECT_BOX',boxId:LEAD_BOX_TYPES[b.k].id,stickers:b.st,parts:b.p,colors:[b.body,b.cap],name:b.name,fx:G.fx[i],avatarId:cardOf(i).av,nickname:cardOf(i).nick,record:cardOf(i).rec}},
- unpack(m){const c=Array.isArray(m.colors)?m.colors:[];return fix({k:Math.max(0,boxIndex(m.boxId)),st:m.stickers,p:m.parts,body:c[0],cap:c[1],name:m.name})}, // 對方傳來的東西一律再檢查一次
- card:[null,null], // 【頭像】兩邊的頭像和暱稱
- put(i,m){if(i!==NET.me)this.card[i]={av:avatarOf(m.avatarId).id,nick:cleanNick(m.nickname)||'對手',rec:[0,1,2,3].map(j=>this.num(Array.isArray(m.record)?Math.floor(m.record[j]):0,0,999999))/*【學生證】勝、敗、連勝、最高*/};G.build[i]=this.unpack(m);G.fx[i]=FXS.some(f=>f.id===m.fx)?m.fx:'none'},
- enter(){
-  this.bak={mode:G.mode,build:G.build.map(clone2),map:G.map,rules:G.rules,fx:G.fx.slice()};const me=NET.me,b=clone2(G.build[0]),fx=G.fx[0];
-  G.mode='net';G.live=false;G.build[me]=b;G.fx[me]=fx;G.build[1-me]=blank(boxIndex(FREE_BOXES[1-me]));G.fx[1-me]='none';this.card=[null,null];this.ready=[0,0];this.again=[0,0];this.got=0;this.q=[];this.ev=[];this.sync.clear();this.round=null;
-  UI.who=me;UI.pane='pick';UI.fxv=null;legal1(me);netWin('');document.body.classList.add('online');document.body.classList.toggle('guest',!NET.host);$('#rules').disabled=!NET.host;$('#restart').lastChild.data='離開對戰';openMenu();NET.send(this.pack(me));this.lobby();snd.coin()},
- /* 離開線上模式，把原本的本機設定放回來 */
- exit(){
-  const o=this.bak;if(!o)return;this.keep();this.bak=null;Object.assign(G,{mode:o.mode,build:o.build,map:o.map,rules:o.rules,fx:o.fx,live:false});this.q=[];this.ev=[];this.round=null;this.fix=null;UI.who=0;UI.fxv=null;
-  document.body.classList.remove('online','guest');$('#rules').disabled=false;$('#rules').checked=G.rules;$('#restart').lastChild.data='重新開始';$('#again').disabled=false;$('#again').textContent='再戰一場';$('#tomenu').textContent='換盒改造';$('#late').hidden=true;netTip('');clearMarks();boardOff();KO.now=CH.now=null;document.body.classList.remove('cine');openMenu()},
- /* 線上時改的盒子也要記住，下次本機玩還在 */
- keep(){const o=this.bak;if(!o)return;o.build[0]=clone2(G.build[NET.me]);o.fx[0]=G.fx[NET.me];if(NET.host){o.map=G.map;o.rules=G.rules}},
- changed(){if(this.ready[NET.me])this.setReady(0);const s=this.pack(NET.me);NET.send(s);this.lobby()},
- setReady(v){this.ready[NET.me]=v;NET.send({type:'READY',on:v});this.lobby();this.tryStart()},
- lobby(){
-  const me=NET.me,mi=this.ready[me],yo=this.ready[1-me];$('#lobby b').textContent=NET.show();$('#lobby span').textContent=`你是 ${me?'紅方 P2':'藍方 P1'}`;
-  $('#lobby em').textContent=mi&&!yo?'等對手準備…':yo?(mi?'開打！':'對手準備好了，就等你'):'對手正在選盒子';$('#start').textContent=mi?'取消':'準備'},
- tryStart(){if(!NET.host||!this.ready[0]||!this.ready[1]||!this.got||G.live)return;this.go()},
- go(){this.ready=[0,0];this.again=[0,0];this.seed=crypto.getRandomValues(new Uint32Array(1))[0];this.k=0;this.first=R()<.5?0:1;this.q=[];this.ev=[];this.sync.clear();$('#menu').hidden=true;newMatch()},
-
- /* ── 桌子：房主擺好後整張傳過去 ── */
- sendDesk(fresh){
-  NET.send({type:fresh?'START_MATCH':FEAT.swap?'NEXT_ROUND':'START_ROUND',mapId:MAP.id,firstTurn:G.first,seed:this.seed,k:this.k,rule:RULE.id,ruled:G.ruled,gdir:G.gdir||1,side:G.side,rain:RAIN?1:0,round:G.round,score:G.score,start:START.map(q=>[q.x,q.y,q.a]),
-   obstacles:STATICS.map(o=>[o.kind,o.x,o.y,o.a,o.fixed?1:0]),zones:ZONES,boxes:fresh?[this.pack(0),this.pack(1)]:undefined})},
- readDesk(m){
-  if(mapIndex(m.mapId)<0||!Array.isArray(m.start)||m.start.length!==2||!Array.isArray(m.obstacles)||m.obstacles.length>90||!Array.isArray(m.zones)||m.zones.length>40)return null;
-  if(!CLASS_RULES.some(r=>r.id===m.rule)||!m.start.every(q=>Array.isArray(q)&&q.every(Number.isFinite))||!m.obstacles.every(o=>Array.isArray(o)&&Object.hasOwn(OB,o[0])&&o.slice(1).every(Number.isFinite)))return null;return m},
- loadDesk(){
-  const m=this.round;useMap(mapIndex(m.mapId));RAIN=!!m.rain;WET=(RAIN?.7:1)*RULE.fric;STATICS=m.obstacles.map(o=>{const s=place(o[0],o[1],o[2],o[3]);if(o[4])s.fixed=1;return s});ZONES=m.zones;START=m.start.map(([x,y,a])=>({x,y,a}));G.fallback=false},
- begin(m){ // 加入的人：房主說開始
-  if(!Array.isArray(m.boxes)||m.boxes.length!==2)return;this.ready=[0,0];this.again=[0,0];this.seed=m.seed>>>0;this.k=0;this.first=m.firstTurn?1:0;this.q=[];this.ev=[];this.sync.clear();this.round=m;[0,1].forEach(i=>this.put(i,m.boxes[i]));
-  G.map=mapIndex(m.mapId);$('#menu').hidden=true;newMatch()},
-
- /* ── 每一手 ── */
- bump(){this.k++;this.n=0;this.want=0;this.ev=this.ev.filter(e=>e.k>=this.k)}, // 【巨手】【鴿子】事件也算一個動作，兩邊各自演、演完對答案
- act(type,o){this.bump();if(!isFar(G.turn))NET.send({type,k:this.k,...o})},
- /* 對方的回合：照順序執行收到的動作 */
- pump(){
-  const m=this.q[0];if(!m)return;const b=G.b[G.turn],age=(performance.now()-m.at)/1000;if(m.k<=this.k){this.q.shift();return}
-  if(m.type==='SKILL'){this.q.shift();this.k=m.k-1;useSkill(G.turn,1);return}
-  if(m.type==='TIMEOUT'){this.q.shift();this.k=m.k-1;timeUp();return}
-  /* 先演 0.35 秒的蓄力，也順便吸收網路忽快忽慢 */
-  const o=Array.isArray(m.pivotOffset)?m.pivotOffset:[0,0],p={x:this.num(o[0],-b.hw-b.com,b.hw-b.com),y:this.num(o[1],-b.hh,b.hh)},a=this.num(m.angle,-99,99),w=this.num(m.power,.03,OVER.max,.03),u=clamp(age/.35,0,1);
-  if(u<1){aim={b,p,ang:a,pow:w*(1-(1-u)**3),ghost:true};return}
-  this.q.shift();this.k=m.k-1;if(!m.isSpecial&&b.sk&&b.sk.when==='shot'&&!b.lotto)clearSkill(b);shoot(b,p,a,w)},
- /* 自己的微調：方向有變才送，兩邊都從同一個物理步開始轉 */
- sample(){
-  if(isFar(G.turn))return;const key=(AT.keys.has('R')?1:0)-(AT.keys.has('L')?1:0);let w=steerOK()&&!(cliff.t>0)?Math.round((key||AT.drag)*8)/8:0;if(w===this.want)return;
-  const now=performance.now();if(w&&this.want&&Math.sign(w)===Math.sign(this.want)&&now-this.sentAt<60)return;this.sentAt=now;this.want=w;if(AT.fuel>0)NET.send({type:'AFTERTOUCH',k:this.k,n:this.n,dir:w})},
- /* 線上時每個物理步都做：轉向、收尾、覺醒，不受兩邊畫面張數不同影響 */
- step(){
-  while(this.ev.length&&this.ev[0].k===this.k&&this.ev[0].n<=this.n)this.want=this.ev.shift().dir;
-  steerStep(STEP);if(G.st&&!G.st.hit)G.st.w=G.b[G.turn].w;if(this.n%10===0&&this.n*STEP>7)slowDown(this.n*STEP);
-  for(const b of G.b)if(!!b.awk!==(!b.dead&&b.hp>0&&b.hp<b.max*AWAKE.hp)){awakeFx(0);break}this.n++},
-
- /* ── 校正 ── */
- KEYS:['x','y','a','hp','air','tip','lost','used','keep','lotto','wild','mv','hitN','rust','awk','awkOnce','eT','safe','hung','m','I','im','ii',...Object.keys(MOD0)],
- sendState(){
-  NET.send({type:'SYNC_STATE',k:this.k,turn:G.turn,sp:G.sp,dull:G.dull,shots:G.shots,hand:G.hand,win:G.st?G.st.win:0,event:[EV.left,PG.mode==='on'?1:0,PG.cd],table:[TURN.a,TURN.t,TURN.w],
-   boxes:G.b.map(b=>({...Object.fromEntries(this.KEYS.map(k=>[k,b[k]===undefined?0:b[k]])),dead:b.dead,pit:b.pit?1:0,sk:b.sk?Object.keys(SKILLS).find(k=>SKILLS[k]===b.sk):''})),
-   obstacles:STATICS.map(o=>[this.all.indexOf(o),o.x,o.y,o.a,o.hp===undefined?0:o.hp])})},
- /* 全部停下時呼叫；回傳 true 才可以換手 */
- agree(){
-  if(NET.host){this.sendState();return true}
-  const m=this.sync.get(this.k);if(!m)return false;
-  if(!this.done){this.done=1;if(this.apply(m))return false} // 房主那邊有人出局、我這邊沒有：先把出局演完
-  if(this.fix){const u=clamp((clock-this.fix.t)/.22,0,1),k=u*u*(3-2*u);for(const[b,x,y,a,X,Y,A]of this.fix.L){b.x=x+(X-x)*k;b.y=y+(Y-y)*k;b.a=a+(A-a)*k;if(u>=1){b.x=X;b.y=Y;b.a=A}sync(b)}if(u<1)return false;this.fix=null}
-  this.done=0;this.sync.delete(this.k);return true},
- apply(m){
-  let late=0;const L=[];if(!Array.isArray(m.boxes)||m.boxes.length!==2||!Array.isArray(m.obstacles))return 0;
-  STATICS=[];for(const o of m.obstacles){const s=Array.isArray(o)&&this.all[o[0]];if(!s||!o.every(Number.isFinite))continue;s.x=o[1];s.y=o[2];s.a=o[3];s.vx=s.vy=s.w=0;s.gone=0;if(s.brk)s.hp=o[4];OB[s.kind].p.forEach((p,i)=>setWorld(s.parts[i],p,s.x,s.y,s.a));if(s.g)s.g.visible=true;STATICS.push(s)}
-  for(const s of this.all)if(!STATICS.includes(s)){s.gone=1;if(s.g)s.g.visible=false}RT=null;
-  if(Array.isArray(m.table)&&m.table.every(Number.isFinite))[TURN.a,TURN.t,TURN.w]=m.table;
-  G.b.forEach((b,i)=>{const s=m.boxes[i]||{},x=b.x,y=b.y,a=b.a,d=['fall','break'].includes(s.dead)?s.dead:null;for(const k of this.KEYS)if(Number.isFinite(s[k]))b[k]=s[k];b.sk=typeof s.sk==='string'&&Object.hasOwn(SKILLS,s.sk)?SKILLS[s.sk]:null;b.vx=b.vy=b.w=0;
-   if(b.dead&&!d){b.dead=null;b.deadT=0;b.z=0;lids=lids.filter(l=>l.who!==i)}
-   else if(d&&!b.dead){late=1;sync(b);if(d==='fall')live.out(b);else{b.dead='break';b.deadT=0;spill(b,0,0);snd.scatter();closeUp(b)}}
-   else if(d&&d!==b.dead){b.dead=d;b.deadT=2;if(d==='fall'){b.z=-900;b.q=b.q||new THREE.Quaternion()}}
-   b.pit=!!s.pit;sync(b);if(!d&&Math.hypot(b.x-x,b.y-y)>1.5)L.push([b,x,y,a,b.x,b.y,b.a])});
-  if(L.length){this.fix={t:clock,L};for(const[b,x,y,a]of L){b.x=x;b.y=y;b.a=a;sync(b)}}
-  if(Array.isArray(m.sp)&&m.sp.length===2)G.sp=m.sp.map(v=>this.num(v,0,SP.max));for(const k of['dull','shots','hand'])G[k]=this.num(m[k],0,9999,G[k]);if(G.st)G.st.win=m.win?1:0;if(Array.isArray(m.event)){EV.left=this.num(m.event[0],0,9,3);PG.cd=this.num(m.event[2],0,9,1);if(PG.o){const on=m.event[1]===1;if(on!==(PG.mode==='on')){PG.mode=on?'on':'away';PG.fly=PG.land=null}PG.walk=null}}/*【巨手】【鴿子】*/this.drift=L.reduce((p,l)=>Math.max(p,Math.hypot(l[1]-l[4],l[2]-l[5])),0);hud();return late},
-
- /* ── 再戰 ── */
- ask(){const me=NET.me;if(this.again[me])return;this.again[me]=1;NET.send({type:'REMATCH'});this.askShow();if(NET.host&&this.again[1-me])this.go()},
- askShow(){const me=this.again[NET.me],yo=this.again[1-NET.me],e=$('#again');e.disabled=!!me;e.textContent=me?'等對手同意…':yo?'對手想再戰，來吧！':'再戰一局';$('#tomenu').textContent='返回主選單'},
-
- /* ── 收到訊息 ── */
- on(m){
-  const far=1-NET.me;
-  if(m.type==='SELECT_BOX'){if(G.live)return;this.put(far,m);this.got=1;pane();this.lobby();this.tryStart()}
-  else if(m.type==='READY'){this.ready[far]=m.on?1:0;this.lobby();if(m.on)snd.tick(.5);this.tryStart()}
-  else if(m.type==='START_MATCH'){if(!NET.host&&this.readDesk(m))this.begin(m)}
-  else if(m.type==='NEXT_ROUND'||m.type==='START_ROUND'){if(!NET.host&&this.readDesk(m))this.round=m}
-  else if(m.type==='LAUNCH'||m.type==='SKILL'||m.type==='TIMEOUT'){if(Number.isInteger(m.k)&&this.q.length<40){m.at=performance.now();this.q.push(m)}}
-  else if(m.type==='AFTERTOUCH'){if(Number.isInteger(m.k)&&Number.isInteger(m.n)&&this.ev.length<600&&m.k>=this.k)this.ev.push({k:m.k,n:m.n,dir:this.num(m.dir,-1,1)})}
-  else if(m.type==='SYNC_STATE'){if(!NET.host&&Number.isInteger(m.k)){this.sync.set(m.k,m);if(this.sync.size>9)this.sync.delete(this.sync.keys().next().value)}}
-  else if(m.type==='REMATCH'){this.again[far]=1;this.askShow();if(NET.host&&this.again[NET.me])this.go()}},
- /* 畫面下方的小提示：對方切走了、還在等同步 */
- idle(dt){const w=G.phase==='hold'||G.phase==='event'&&EV.end&&!NET.host||G.phase==='move'&&!NET.host&&G.t>1&&G.b.every(b=>still(b)||b.dead);this.stuck=w?(this.stuck||0)+dt:0;netTip(NET.away?'對手暫時離開畫面，等他回來…':this.stuck>1.2?'等待對手同步…':'')}
-};
-const legal1=i=>{const b=G.build[i];if(!owned(b.k))G.build[i]=blank(boxIndex(FREE_BOXES[0]));else if(!stickOK(b.st))b.st=0;partLegal(G.build[i])};
-const netTip=t=>{if(OL.tip===t)return;OL.tip=t;const e=$('#nettip');e.textContent=t;e.hidden=!t};
-/* 連線視窗：home 首頁、wait 等人、busy 連線中、fail 沒連成、lost 斷線、quit 確認離開 */
-function netWin(v,t){const e=$('#net');e.hidden=!v;if(!v)return;e.dataset.now=v;e.querySelectorAll('[data-v]').forEach(d=>d.hidden=d.dataset.v!==v);if(t!==undefined)e.querySelector(`[data-v="${v}"] .say`).textContent=t;const f=e.querySelector(`[data-v="${v}"] :is(button,input)`);if(f&&!coarse)f.focus({preventScroll:true})}
-NET.on=(ev,x)=>{
- if(ev==='wait'){$('#ncode').textContent=x;$('#ncode').classList.remove('long');$('#net').classList.toggle('inv',NET.canInvite());netWin('wait')}
- else if(ev==='hold')netWin('busy',`已找到邀請，等房主回到遊戲…（${NET.show()}）`);
- else if(ev==='join')OL.enter();
- else if(ev==='msg'){if(net())OL.on(x)}
- else if(ev==='fail')netWin('fail',x);
- else if(ev==='lost'){if(!net())return;drop(false);G.paused=true;netTip('');netWin('lost');snd.timeoutBuzzer()}};
-$('#online').onclick=()=>{snd.init();snd.tick(.3);netWin('home')};
-$('#net').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const a=t.dataset.n;snd.init();snd.tick(.3);
- if(a==='open'){NET.open();netWin('busy','正在建立房間…')}
- else if(a==='copy'||a==='link'){const L=a==='link',s=L?NET.invite():NET.show(),w=L?'複製邀請連結':'複製房號',c=$('#ncode'),ok=()=>{t.textContent='已複製！';setTimeout(()=>t.textContent=w,1600)},no=()=>{if(L)c.textContent=s;c.classList.toggle('long',L);const g=getSelection(),r=document.createRange();r.selectNodeContents(c);g.removeAllRanges();g.addRange(r);t.textContent='請長按上面複製';setTimeout(()=>t.textContent=w,2600)};try{navigator.clipboard.writeText(s).then(ok,no)}catch(_){no()}}
- else if(a==='close'){NET.leave();netWin('')}
- else if(a==='back'){NET.leave();netWin('home')}
- else if(a==='stay')netWin('');
- else if(a==='leave'){NET.leave();netWin('');OL.exit()}});
-$('#njoin').addEventListener('submit',e=>{e.preventDefault();snd.init();NET.join($('#nin').value);if(NET.state==='joining')netWin('busy','正在加入 '+NET.show()+'…')});
-$('#lobby button').onclick=()=>netWin('quit');
-addEventListener('keydown',e=>{const v=$('#net');if(e.key!=='Escape'||v.hidden)return;if(v.dataset.now==='quit')netWin('');else if(v.dataset.now!=='lost'){NET.leave();netWin('')}});
-/* 從邀請連結進來：自動加入那個房間。先把網址上的房號拿掉，重新整理才不會又跑去加入 */
-function fromInvite(){
- const m=/^#PEN-?([0-9A-Z]{4})$/i.exec(location.hash);if(!CLOUD.local&&!CLOUD.user)return;/*【雲端】先登入，登入後會再叫一次*/if(!m||!NET.canInvite()||net()&&G.live)return;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
- if(net())return;$('#nin').value=m[1].toUpperCase();NET.join(m[1],1);if(NET.state==='joining')netWin('busy',`正在加入 ${NET.show()}…`)}
-addEventListener('hashchange',fromInvite);
-/* ═════════【線上對戰】結束 ═════════ */
-
 /* ═════════【雲端】【頭像】畫面：登入閘門、名片、更換頭像 ═════════ */
 const SYNC={ok:'已同步',saving:'儲存中…',offline:'連不上，會自動重試',error:'雲端拒絕存檔',off:''};
 function meCard(){
@@ -5206,13 +5165,64 @@ $('#gtin').onclick=()=>gateTab(false);$('#gtup').onclick=()=>gateTab(true);avBin
 $('#gate').addEventListener('keydown',e=>e.stopPropagation());
 $('#gform').addEventListener('submit',async e=>{e.preventDefault();$('#gerr').textContent='';const m=$('#gmail').value,p=$('#gpw').value;gateBusy(gateUp?'正在建立帳號…':'正在登入…');
  try{if(gateUp)await register(m,p,$('#gnick').value,gateAv);else await login(m,p)}catch(x){gateBusy('');$('#gerr').textContent=cloudSay(x)}});
-if(CLOUD.local){document.body.classList.add('nocloud');meCard()}else{gateTab(false);gateShow();gateBusy('正在確認登入狀態…');cloudInit()}
 /* ═════════【雲端】【頭像】結束 ═════════ */
+</script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script>
+/* main.js ─ 最後載入：每格更新、開機 */
+'use strict';
+let last=0,acc=0;
+/* 教室環境音：校園桌有電風扇和下課聲，家裡和餐廳只有電風扇，酒吧／KTV／夜市／網咖不播 */
+function roomTone(){const k=!FEAT.mood||!MAP?0:SCHOOL.includes(MAP.id)?2:AMBIENCE.fanOnly.includes(MAP.id)?1:0;snd.room(k,KO.now||CH.now||cliff.t>0?AMBIENCE.duck:1)}
+document.addEventListener('visibilitychange',()=>{const c=snd.ctx;if(c)(document.hidden?c.suspend():c.resume()).catch(()=>{})}); // 切到別的分頁就整個靜音
+/* 保險：一手拖太久時加速停下，12 秒一定停住，不會卡在這一手 */
+function slowDown(t){for(const b of G.b.concat(STATICS.filter(o=>o.im))){b.vx*=.97;b.vy*=.97;b.w*=.95;if(t>9){b.spin=0;b.vx*=.8;b.vy*=.8;b.w*=.8}if(t>12&&(!b.tip||b.dead==='break'))b.vx=b.vy=b.w=0}} // 【線上】
+function tick(dt){
+ clock+=dt;pigeonDraw(dt);if(net()&&G.live&&!G.paused)OL.idle(dt); // 【線上】
+ if(G.paused){snd.slide(0,0);snd.rain(false);snd.room(0);return}
+ roomTone();
+ if(KO.now){snd.slide(0,0);koTick(dt);return}
+ snd.rain(RAIN);if(CH.now)dt=chTick(dt);else if(stop>0){stop-=dt;timerStep(dt);return}else if(cliff.t>0){cliff.t-=dt;if(cliff.t<=0)cliffEnd();dt*=CLIFF.scale}
+ cliffWatch();if(G.phase==='move'&&G.st&&!G.st.hit)G.st.w=G.b[G.turn].w;
+ awakeFx(dt);trailStep(dt);skillFxStep(dt);overFx(dt);propFx(dt);edgeFx(dt);
+ G.t+=dt;fx(dt);
+ for(const b of G.b)if(b.dead&&!b.gone){b.deadT+=dt;if(b.dead==='fall')tumble(b,dt)}
+ if(G.phase==='swap'){if(SW.on&&G.t>=SWAP.in+.03)newRound()} // 【換桌】色塊蓋住畫面才換桌子
+ else if(G.phase==='intro'&&VS.t>0){G.t-=dt;VS.t-=dt;if(VS.t<.2)$('#vs').classList.add('off');if(VS.t<=0)vsOff(1)} // 【學生證】亮牌時開場先等一下
+ else if(G.phase==='intro'){boardStep(dt);swapStep();if(G.t>1.6&&G.rd<0)beginTurn()}
+ else if(G.phase==='aim'){if(isAI()){if(ai)think(dt);else if(G.t>.5){if(aiSkill())G.t=-.55;else if(G.phase==='aim')ai=planner()}}else{if(isFar(G.turn))OL.pump();timerStep(dt)}} // 【線上】
+ else if(G.phase==='late'){if(G.t>=TIMEOUT_SHOW){$('#late').hidden=true;passTurn()}}
+ else if(G.phase==='event')eventTick(dt); // 【巨手】【鴿子】
+ else if(G.phase==='hold'){if(OL.round){if(G.fresh)newRound();else swapStart()}} // 【線上】【換桌】桌子到了就開始
+ else if(G.phase==='move'){const on=net();if(on)OL.sample();else steerStep(dt); // 【線上】
+  acc=Math.min(acc+dt,.06);if(on&&OL.done)acc=0;while(acc>=STEP&&!(stop>0)){if(on)OL.step();pigeonStep(STEP,true);step(G.b,STEP,live);acc-=STEP} // 【線上】
+  recStep(dt);
+  scratchStep();
+  if(G.t>7&&!net())slowDown(G.t); // 【線上】
+  const L=G.b.filter(b=>!b.dead);snd.slide(Math.max(0,...L.map(b=>Math.hypot(b.vx,b.vy))),Math.max(0,...L.map(b=>Math.abs(b.w))));
+  if(G.t>.3&&cliff.t<=0&&!PG.walk&&!propsMoving()&&G.b.every(b=>b.dead==='fall'?b.deadT>1:still(b)&&(!b.dead||b.deadT>1))){snd.slide(0,0);settle()}
+ }else if(G.phase==='over'){if(G.t>2.3){const n=G.next;G.next=null;G.phase='wait';n&&n()}}
+ timerShow();
+}
+function frame(t){autoQuality((t-last)/1000);if(!$('#menu').hidden)spinPreview(t/1000);const dt=Math.min((t-last)/1000||0,.05);last=t;tick(dt);render();requestAnimationFrame(frame)}
 
+PT.ui(); // 【手繪】先把面板、按鈕刷好
+function boot(d){
+ if(d&&Array.isArray(d.build)){d.build.slice(0,4).forEach((b,i)=>G.build[i]=fix(b));G.mode=d.mode;G.map=d.map}
+ legal();
+ try{init3D()}catch(e){$('#nogl').hidden=false;return}
+ newMap();buildSprites();buildStage();resize();new ResizeObserver(()=>{resize();if(!$('#menu').hidden)pane();else if(!$('#over').hidden)hero(+$('#hero').dataset.w)}).observe($('#stage'));
+ G.b=START.map((q,i)=>makeBody(i,q));initSkillFx();buildAuras();if(G.view0){setView(G.view0);Object.assign(VW,VT)}$('#vhint').hidden=!!G.hint;hud();pane();
+ if(d&&d.live&&Array.isArray(d.score)){Object.assign(G,{score:d.score,round:d.round,first:d.first,live:true,sp:Array.isArray(d.sp)?d.sp.map(v=>clamp(+v||0,0,100)):Array(NB()).fill(50)});$('#menu').hidden=true;const o=CLASS_RULES.find(q=>q.id===d.rule);if(o){RULE=o;G.ruled=1}if(FEAT.swap&&Array.isArray(d.used)){usedMapIds=d.used.filter(q=>MAPS.some(M=>M.id===q));if(MAPS.some(M=>M.id===d.mid))SW.id=d.mid}newRound()}
+ if(document.fonts&&document.fonts.load)['PLB Spray','PLB Tag','PLB Num','PLB Brush','PLB Kai'].forEach(n=>document.fonts.load('40px "'+n+'"','淘汰飛掉順P1').catch(()=>{}));document.fonts.load('700 20px "LXGW WenKai TC"','好無聊幾點下課超過線就是我的橡皮擦小明美正').then(f=>{if(!f.length)return;art.clear();thumbs.length=0;spinK='';buildSprites();buildStage();if(!$('#menu').hidden)pane()}).catch(()=>{});
+ if(CLOUD.local)dailyCheck(); // 【補給包】有帳號的在登入後才檢查
+ requestAnimationFrame(frame);
+}
+
+if(CLOUD.local){document.body.classList.add('nocloud');meCard()}else{gateTab(false);gateShow();gateBusy('正在確認登入狀態…');cloudInit()}
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({live:G.live&&!net(),mode:(OL.bak||G).mode,build:(OL.bak||G).build,map:(OL.bak||G).map,used:usedMapIds,mid:MAP.id,rule:G.ruled?RULE.id:'',score:G.score,round:G.round,first:G.first,sp:G.sp})); // 【線上】
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
 fromInvite(); // 【線上】
-</script>
+</script><!-- 最後載入：每格更新、開機 -->
 </body>
 </html>
