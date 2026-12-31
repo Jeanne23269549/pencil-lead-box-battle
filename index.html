@@ -6,7 +6,7 @@
 <title>筆芯盒大戰 3D</title>
 <meta name="claude:search" content="筆芯盒大戰 3D (Pencil Lead Box Battle 3D) is a hand-painted 3D browser game, with brush strokes and ink lines, about flicking mechanical-pencil lead cases across desks from Taiwanese school life. A player picks one of 20 modelled cases, modifies it, then drags back and releases to shoot; losers tumble off the desk to the classroom floor. Nineteen desks with their own rooms, some made of several tables with gaps. Best of three against the computer, on one screen, in 2v2 teams, or online with a friend by room code; similar to desk finger-flick or carrom games.">
 <!-- 【加速】登入畫面要用的先抓；其他的等畫面出來再抓 -->
-<link rel="preload" href="lib/plb-brush.woff2?v=8f5572e0" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-brush.woff2?v=293fc52c" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-kai.woff2?v=3139feda" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-desk.woff2?v=1c81f017" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/f-desk.webp?v=a4e49761" as="image">
@@ -14,10 +14,10 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link rel="stylesheet" href="lib/fonts.css?v=b6007843">
-<link rel="stylesheet" href="style.css?v=5120efa9">
-<link rel="stylesheet" href="paint.css?v=93168850">
-<link rel="stylesheet" href="paint-img.css?v=daad4269">
+<link rel="stylesheet" href="lib/fonts.css?v=63116c51">
+<link rel="stylesheet" href="style.css?v=9e7b840f">
+<link rel="stylesheet" href="paint.css?v=05aab2e4">
+<link rel="stylesheet" href="paint-img.css?v=273a15f2">
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
@@ -53,7 +53,7 @@
  <div id="replay" hidden aria-hidden="true"><b><i></i>REPLAY</b><small>點一下跳過</small></div>
  <section class="veil" id="menu" aria-label="開始選單"><div class="sheet">
   <div class="head"><h1 id="title" aria-label="筆芯盒大戰"><span aria-hidden="true">筆</span><span aria-hidden="true">芯</span><span aria-hidden="true">盒</span><span aria-hidden="true">大</span><span aria-hidden="true">戰</span></h1>
-  <!-- 【收藏庫】拉霸機和收藏庫疊在一起 --><div class="hub"><button id="slot"><b><i class="ic" data-i="slot"></i><em>福利社</em>拉霸機</b></button><button id="colb"><b><i class="ic" data-i="bag"></i><em>我的</em>收藏庫</b><u class="co">9/70</u></button><button id="stgb"><b><i class="ic" data-i="cup"></i><em>電腦</em>關卡</b></button><button id="clsb"><b><i class="ic" data-i="school"></i><em>我的</em>班級</b></button></div><!-- 【雲端】【頭像】個人名片 --><div id="me"><button id="mav" aria-label="打開學生證"></button><div><b></b><span class="mo"><u class="wa" aria-label="零用錢">$50</u><div id="purse" aria-label="金幣"><i class="coin"></i><span>0</span></div></span><em id="msync" role="status"></em></div><button id="mout">登出</button></div><div class="mode" role="group" aria-label="對戰模式"><button data-m="ai" aria-label="1v1 單人對戰 AI"><b>1v1</b>單人<em>對電腦</em></button><button data-m="duo" aria-label="1v1 本地雙人"><b>1v1</b>雙人<em>輪流</em></button><button data-m="team" aria-label="2v2 雙打：我和 AI 隊友對兩個 AI"><b>2v2</b>雙打<em>配電腦</em></button><button data-m="quad" aria-label="2v2 本地多人：藍隊 P1、P2 對紅隊 P3、P4"><b>2v2</b>多人<em>四人</em></button><button id="online" aria-label="線上好友對戰"><span><i class="ic" data-i="globe"></i>線上</span><span>好友對戰</span></button></div>
+  <!-- 【收藏庫】拉霸機和收藏庫疊在一起 --><div class="hub"><button id="slot"><b><i class="ic" data-i="slot"></i><em>福利社</em>拉霸機</b></button><button id="colb"><b><i class="ic" data-i="bag"></i><em>我的</em>收藏庫</b><u class="co">9/70</u></button><button id="stgb"><b><i class="ic" data-i="cup"></i><em>電腦</em>關卡</b></button><button class="frb" id="frb1"><b><i class="ic" data-i="friend"></i>好友</b><u hidden></u></button><button id="clsb"><b><i class="ic" data-i="school"></i><em>我的</em>班級</b></button></div><!-- 【雲端】【頭像】個人名片 --><div id="me"><button id="mav" aria-label="打開學生證"></button><div><b></b><span class="mo"><u class="wa" aria-label="零用錢">$50</u><div id="purse" aria-label="金幣"><i class="coin"></i><span>0</span></div></span><em id="msync" role="status"></em></div><button id="mout">登出</button><button class="frb" id="frb2"><i class="ic" data-i="friend"></i>好友<u hidden></u></button></div><div class="mode" role="group" aria-label="對戰模式"><button data-m="ai" aria-label="1v1 單人對戰 AI"><b>1v1</b>單人<em>對電腦</em></button><button data-m="duo" aria-label="1v1 本地雙人"><b>1v1</b>雙人<em>輪流</em></button><button data-m="team" aria-label="2v2 雙打：我和 AI 隊友對兩個 AI"><b>2v2</b>雙打<em>配電腦</em></button><button data-m="quad" aria-label="2v2 本地多人：藍隊 P1、P2 對紅隊 P3、P4"><b>2v2</b>多人<em>四人</em></button><button id="online" aria-label="線上好友對戰"><span><i class="ic" data-i="globe"></i>線上</span><span>好友對戰</span></button></div>
   <!-- 【線上對戰】選角時的房間資訊 --><div id="lobby"><b>PEN-0000</b><span></span><em role="status"></em><button>離開房間</button></div></div>
   <div class="work">
    <div class="who"><button data-i="0"><span>P1</span><canvas></canvas></button><button data-i="1"><span>P2</span><canvas></canvas></button><button data-i="2" hidden><span>2</span><canvas></canvas></button><button data-i="3" hidden><span>4</span><canvas></canvas></button></div>
@@ -74,7 +74,7 @@
    <div class="ncol"><div class="nside p1"><h3>建立房間</h3><p>你是房主，藍方 P1。把房號傳給朋友。</p><button class="gbtn" data-n="open">建立房間</button></div>
    <form class="nside p2" id="njoin"><h3>加入房間</h3><p>你是挑戰者，紅方 P2。輸入朋友的房號。</p><label for="nin">4 碼房號</label><input id="nin" maxlength="9" placeholder="8A3K" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="gbtn">加入對戰</button></form></div>
    <button class="nback" data-n="close">返回主選單</button></div>
-  <div data-v="wait" hidden><h2>房間開好了</h2><p class="ninv">把邀請連結傳給朋友，他點開就會直接進來。</p><p class="ncod">把房號傳給朋友，請他選「加入房間」。</p><div id="ncode">PEN-0000</div><button class="gbtn ninv" data-n="link">複製邀請連結</button><button class="gbtn" data-n="copy">複製房號</button><p class="dots" role="status">等待朋友加入...</p><button class="nback" data-n="back">取消</button></div>
+  <div data-v="wait" hidden><h2>房間開好了</h2><p class="ninv">把邀請連結傳給朋友，他點開就會直接進來。</p><p class="ncod">把房號傳給朋友，請他選「加入房間」。</p><div id="ncode">PEN-0000</div><button class="gbtn ninv" data-n="link">複製邀請連結</button><button class="gbtn" data-n="copy">複製房號</button><button class="gbtn nfr" data-n="fr">邀請好友</button><p class="dots" role="status">等待朋友加入...</p><button class="nback" data-n="back">取消</button></div>
   <div data-v="busy" hidden><h2>連線中</h2><p class="say dots" role="status"></p><button class="nback" data-n="back">取消</button></div>
   <div data-v="fail" hidden><h2>沒有連上</h2><p class="say" role="alert"></p><button class="gbtn" data-n="back">再試一次</button><button class="nback" data-n="close">返回主選單</button></div>
   <div data-v="lost" hidden><h2>對手已離開教室（斷線）</h2><p>這場對戰結束了。你的盒子和收藏都還在。</p><button class="gbtn" data-n="leave">返回主選單</button></div>
@@ -96,6 +96,9 @@
  <div id="vs" role="status" aria-label="對戰雙方的學生證" hidden><div class="vsc"></div><b aria-hidden="true">VS</b><div class="vsc"></div></div>
  <!-- 【班級】 -->
  <section id="cls" role="dialog" aria-modal="true" aria-label="我的班級" hidden><div class="nbox"><button id="clsx" aria-label="關閉">✕</button><h2><i class="ic" data-i="school"></i>我的班級</h2><div id="clsm"></div></div></section>
+ <!-- 【好友】 -->
+ <section id="frs" role="dialog" aria-modal="true" aria-label="好友" hidden><div class="nbox"><button id="frsx" aria-label="關閉">✕</button><h2><i class="ic" data-i="friend"></i>好友</h2><div id="frsm"></div></div></section>
+ <div id="finv" role="alertdialog" aria-label="對戰邀請" hidden><i class="cav"></i><b></b><button class="gbtn" data-f="go">加入</button><button class="nback" data-f="no">先不要</button></div>
  <!-- 【關卡】 -->
  <section id="stg" role="dialog" aria-modal="true" aria-label="電腦挑戰關卡" hidden><div class="nbox"><button id="stgx" aria-label="關閉">✕</button><h2><i class="ic" data-i="cup"></i>校園挑戰關卡</h2><div id="stgm"></div></div></section>
  <!-- 【班級】升班／降班橫幅 -->
@@ -128,14 +131,14 @@
 <!-- 順序很重要：函式庫 → 數值 → 雲端 → 物理 → 聲音 → 連線 → 遊戲 -->
 <script src="lib/three.min.js?v=5cede9e0"></script>
 <script src="data.js?v=7434e711"></script>
-<script src="cloud.js?v=b0d7880e"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
-<script src="paint.js?v=06a2c690"></script><!-- 【手繪】 -->
+<script src="cloud.js?v=0e086154"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
+<script src="paint.js?v=68431bc5"></script><!-- 【手繪】 -->
 <script src="physics.js?v=fddf4256"></script>
 <script src="audio.js?v=f36541de"></script>
 <script src="net.js?v=d9965785"></script><!-- 【線上對戰】 -->
-<script src="game.js?v=8671768b"></script><!-- 對局流程 -->
+<script src="game.js?v=391c5ccd"></script><!-- 對局流程 -->
 <script src="events.js?v=8b2b37cd"></script><!-- 換手時的事件：巨手與大肥鴿 -->
-<script src="ui.js?v=52e80536"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="ui.js?v=792e27e3"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
 <script src="main.js?v=65bf7b1a"></script><!-- 最後載入：每格更新、開機 -->
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
