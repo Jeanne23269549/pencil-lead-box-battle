@@ -25,7 +25,7 @@ function setWorld(P,V,x,y,a){
 const sync=b=>setWorld(b.P,b.V,b.x,b.y,b.a);
 function makeBody(who,q){
  const B=G.build[who],K=LEAD_BOX_TYPES[B.k],S=statsOf(B),Z=RULE.size,M=S.m*RULE.mass,I=S.I*RULE.mass*Z*Z,V=verts(K).map(([x,y])=>[(x-S.com)*Z,y*Z]);
- const b={k:B.k,who,x:q.x,y:q.y,a:q.a,vx:0,vy:0,w:0,hw:K.w/2*Z,hh:K.h/2*Z,com:S.com*Z,sz:Z,V,P:newP(V.length),r:Math.max(...V.map(p=>Math.hypot(...p))),m:M,I,im:1/M,ii:1/I,e:S.e,mu:S.mu,vmax:S.v*RULE.v,hp:S.hp,max:S.hp,air:0,dead:null,deadT:0,lost:0,cr:R()*99|0,m0:M,I0:I,...MOD0,sk:null,used:0,keep:0,lotto:0,wild:0,mv:0,hitN:0,v0:0,wt:0,eT:0,rust:0,awk:0,awkOnce:0,pt:S.pt,shk:0};
+ const b={k:B.k,who,x:q.x,y:q.y,a:q.a,vx:0,vy:0,w:0,hw:K.w/2*Z,hh:K.h/2*Z,com:S.com*Z,sz:Z,V,P:newP(V.length),r:Math.max(...V.map(p=>Math.hypot(...p))),m:M,I,im:1/M,ii:1/I,e:S.e,mu:S.mu,vmax:S.v*RULE.v,hp:S.hp,max:S.hp,air:0,dead:null,deadT:0,lost:0,cr:R()*99|0,m0:M,I0:I,...MOD0,sk:null,used:0,keep:0,lotto:0,wild:0,mv:0,hitN:0,v0:0,wt:0,eT:0,rust:0,awk:0,awkOnce:0,pt:S.pt,shk:0,damageStage:0,dmgSeen:0/*【戰損】只給外觀用，不參與任何物理 */};
  sync(b);return b;
 }
 const clone=b=>{const o={...b,P:newP(b.V.length)};sync(o);return o};
