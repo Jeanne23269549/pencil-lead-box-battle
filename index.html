@@ -6,7 +6,7 @@
 <title>筆芯盒大戰 3D</title>
 <meta name="claude:search" content="筆芯盒大戰 3D (Pencil Lead Box Battle 3D) is a hand-painted 3D browser game, with brush strokes and ink lines, about flicking mechanical-pencil lead cases across desks from Taiwanese school life. A player picks one of 20 modelled cases, modifies it, then drags back and releases to shoot; losers tumble off the desk to the classroom floor. Nineteen desks with their own rooms, some made of several tables with gaps. Best of three against the computer, on one screen, in 2v2 teams, or online with a friend by room code; similar to desk finger-flick or carrom games.">
 <!-- 【加速】登入畫面要用的先抓；其他的等畫面出來再抓 -->
-<link rel="preload" href="lib/plb-brush.woff2?v=6f9dfcff" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-brush.woff2?v=60d43e2a" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-kai.woff2?v=3139feda" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-desk.woff2?v=1c81f017" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/f-desk.webp?v=a4e49761" as="image">
@@ -14,9 +14,9 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link rel="stylesheet" href="lib/fonts.css?v=ef71b8a4">
-<link rel="stylesheet" href="style.css?v=6e34558f">
-<link rel="stylesheet" href="paint.css?v=0cd0d84d">
+<link rel="stylesheet" href="lib/fonts.css?v=7c49f633">
+<link rel="stylesheet" href="style.css?v=8aef1183">
+<link rel="stylesheet" href="paint.css?v=f62421b7">
 <link rel="stylesheet" href="paint-img.css?v=daad4269">
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -84,13 +84,13 @@
  <section id="gacha" role="dialog" aria-modal="true" aria-label="福利社幸運拉霸機" hidden><div class="mach">
   <button id="gclose" aria-label="關閉">✕</button>
   <h2>福利社幸運拉霸機</h2>
-  <div class="gtop"><span><i class="ic" data-i="money"></i>零用錢：<b id="gwal">$50</b></span><span>收藏進度：<b id="gcol">2/20</b></span></div>
+  <div class="gtop"><span><i class="ic" data-i="money"></i>零用錢：<b id="gwal">$500</b></span><span>收藏進度：<b id="gcol">1/20</b></span></div>
   <div class="gmid"><div class="bulbs"><div class="reels" aria-hidden="true"><div class="reel"><div></div></div><div class="reel"><div></div></div><div class="reel"><div></div></div></div></div>
    <button id="glever" aria-label="拉下拉桿，單抽 10 元"><span class="arm"><i></i></span><span class="base"></span></button></div>
   <p id="gsay" role="status"></p>
   <div class="gact"><button id="g1" class="gbtn">單抽 <b>$10</b></button><button id="g10" class="gbtn">十連抽 <b>$90</b><small>9 折</small></button></div>
-  <div id="gpity"><span>保底進度：<b>0 / 30</b></span><div><i></i></div><small></small></div>
-  <details id="godds"><summary>機率說明</summary><ul><li><b>傳說 5%</b>黃金限定 2B、彩虹彩色筆芯盒、0.3 極細狙擊、2.0 工程重型管，機會相同</li><li><b>稀有 25%</b>其他 14 款筆芯盒，機會相同</li><li><b>普獎 70%</b>四成是零用錢 $5～$15，六成是貼紙（43 款，越稀有越難抽）</li><li><b>保底</b>連續 29 抽沒有傳說，第 30 抽必中，抽到傳說就重新計算</li><li><b>重複</b>稀有換 $15、傳說換 $50、貼紙換 $1</li></ul><p>零用錢只能靠對戰賺，不用花真的錢。</p></details>
+  <div id="gpity"><span>保底進度：<b>0 / 60</b></span><div><i></i></div><small></small></div>
+  <details id="godds"><summary>機率說明</summary><ul><li><b>傳說 1%</b>黃金限定 2B、彩虹彩色筆芯盒、0.3 極細狙擊、2.0 工程重型管，機會相同</li><li><b>稀有 9%</b>其他 11 款筆芯盒，機會相同</li><li><b>普獎 60%</b>四成是零用錢 $5～$15，六成是貼紙（43 款，越稀有越難抽）</li><li><b>銘謝惠顧 30%</b>沒中，什麼都沒有</li><li><b>基本款</b>前五款基本筆芯盒不在獎池裡，到「筆芯盒」用零用錢買</li><li><b>保底</b>連續 59 抽沒有傳說，第 60 抽必中，抽到傳說就重新計算</li><li><b>重複</b>稀有換 $15、傳說換 $50、貼紙換 $1</li></ul><p>零用錢只能靠對戰賺，不用花真的錢。</p></details>
  </div><div id="gprize" hidden></div></section>
  <!-- 【學生證】線上開打前的亮牌 -->
  <div id="vs" role="status" aria-label="對戰雙方的學生證" hidden><div class="vsc"></div><b aria-hidden="true">VS</b><div class="vsc"></div></div>
@@ -125,15 +125,15 @@
  <p id="gwait" class="dots" role="status">載入中…</p></div></section>
 <!-- 順序很重要：函式庫 → 數值 → 雲端 → 物理 → 聲音 → 連線 → 遊戲 -->
 <script src="lib/three.min.js?v=5cede9e0"></script>
-<script src="data.js?v=bb3d7a7e"></script>
+<script src="data.js?v=a5eca63f"></script>
 <script src="cloud.js?v=b0d7880e"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
 <script src="paint.js?v=06a2c690"></script><!-- 【手繪】 -->
 <script src="physics.js?v=5667f685"></script>
 <script src="audio.js?v=f36541de"></script>
 <script src="net.js?v=826d1ee1"></script><!-- 【線上對戰】 -->
-<script src="game.js?v=85d724e3"></script><!-- 對局流程 -->
+<script src="game.js?v=bcad008d"></script><!-- 對局流程 -->
 <script src="events.js?v=8b2b37cd"></script><!-- 換手時的事件：巨手與大肥鴿 -->
-<script src="ui.js?v=aacf78b6"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="ui.js?v=5acb612c"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
 <script src="main.js?v=65bf7b1a"></script><!-- 最後載入：每格更新、開機 -->
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
