@@ -1174,7 +1174,7 @@ function makeLights(sc,sm){const h=new THREE.HemisphereLight('#fff','#888',2),s=
 
 /* ───────── 3D 畫面：場景、鏡頭、座標換算 ───────── */
 const cv=$('#cv'),cx=cv.getContext('2d'),gl=$('#gl'),V={s:1,port:false,dpr:1,w:0,h:0};
-let ren,scene,cam,LT,stage=null,models=[],caseG=[]/*【戰損】*/,shadG=[],fallG=[],aimM,aimC,ringG,haloG=[],redG=[],sparkI,puffI,leadI,lidG=[],swoosh=[],burst=[];
+let ren,scene,cam,LT,stage=null,models=[],caseG=[]/*【戰損】*/,shadG=[],fallG=[],aimM,aimC,ringG,haloG=[],redG=[],sparkI,puffI,leadI,debrisI=[]/*【殘骸】*/,lidG=[],swoosh=[],burst=[];
 const PICK=24; // 瞄準平面高度（盒子頂面）
 function init3D(){
  ren=new THREE.WebGLRenderer({canvas:gl,antialias:true,powerPreference:'high-performance'});ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFShadowMap;
@@ -1183,6 +1183,7 @@ function init3D(){
  const inst=(g,n,o)=>{const m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({fog:false,...o}),n);m.count=0;m.frustumCulled=false;m.setColorAt(0,new THREE.Color('#fff'));scene.add(m);return m};
  sparkI=inst(new THREE.OctahedronGeometry(.62),220,{});puffI=inst(new THREE.PlaneGeometry(2.6,2.6),160,{map:dabT,transparent:true,opacity:.85,depthWrite:false});puffI.renderOrder=21;
  const lg=new THREE.CylinderGeometry(1.7,1.7,1,5);lg.rotateZ(Math.PI/2);leadI=new THREE.InstancedMesh(lg,M_LEAD,320);leadI.count=0;leadI.castShadow=true;leadI.frustumCulled=false;leadI.setColorAt(0,new THREE.Color('#fff'));scene.add(leadI);
+ debrisI=DEBRIS_SHAPE.map(q=>{const m=new THREE.InstancedMesh(extrude(pshape(q),1,0),M_LEAD,96);m.count=0;m.castShadow=true;m.frustumCulled=false;m.setColorAt(0,new THREE.Color('#fff'));scene.add(m);return m}); // 【殘骸】
  for(let i=0;i<4;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(2.1,2.1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:ringT,color:'#fff0c0',transparent:true,depthWrite:false,fog:false}));m.visible=false;m.renderOrder=20;scene.add(m);burst.push(m)}
  for(let i=0;i<4;i++){const g=new THREE.Group();{const m=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.3).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:swishT,color:'#fff4d8',transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false}));m.renderOrder=6;g.add(m)}g.visible=false;scene.add(g);swoosh.push(g)}
 }
@@ -1301,6 +1302,7 @@ const DECAL={
  leads:[2,5],      // 每次斷幾根
  burst:[20,30],    // 散架時留下幾根
  len:[10,22],      // 斷筆芯長度
+ max:180,          // 【殘骸】一小局最多印幾個戰損碎片
  every:lowEnd?.12:.07}; // 最快幾秒更新一次畫面
 const decalCanvas=document.createElement('canvas'),decalCtx=decalCanvas.getContext('2d'),uDecal={value:null};
 /* 用自己的亂數，不影響比賽其他部分 */
@@ -1310,7 +1312,7 @@ function clearDecals(){
  const k=Math.min(lowEnd?MAP.big?.6:.9:1.4,2048/Math.max(TW,TH)),w=Math.round(TW*k),h=Math.round(TH*k);
  if(!uDecal.value||decalCanvas.width!==w||decalCanvas.height!==h){decalCanvas.width=w;decalCanvas.height=h;if(uDecal.value)uDecal.value.dispose();
   const t=uDecal.value=new THREE.CanvasTexture(decalCanvas);t.premultiplyAlpha=true;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter}
- decalCtx.setTransform(1,0,0,1,0,0);decalCtx.clearRect(0,0,w,h);decalCtx.setTransform(k,0,0,k,0,0);decalDirty=true}
+ decalCtx.setTransform(1,0,0,1,0,0);decalStampCount=0;decalCtx.clearRect(0,0,w,h);decalCtx.setTransform(k,0,0,k,0,0);decalDirty=true}
 /* 有變化才重新上傳，而且限制次數 */
 function decalSync(){if(decalDirty&&(clock-decalAt>DECAL.every||clock<decalAt)){decalDirty=false;decalAt=clock;uDecal.value.needsUpdate=true}}
 /* 桌面每一小塊的亮度：深色桌面的刮痕畫亮一點，白色桌面改用淺灰 */
@@ -1334,16 +1336,32 @@ const CRUMB=['#f6f3ec','#e4e1da','#cfccc6','#eceae6'];
 function dropCrumbs(x,y,v=520){
  for(let i=0,n=dInt(DECAL.crumbs);i<n;i++){const a=dR()*TAU,s=dr(.25,1)*v;sparks.unshift({bit:1,x,y,z:6,h:dr(12,30),vx:Math.cos(a)*s,vy:Math.sin(a)*s,vz:0,t:0,l:DECAL.fly*dr(.85,1.1),r:dr(2.6,5.4),c:CRUMB[dR()*4|0]})}}
 function stampCrumb(p){
- if(p.chip)return stampChip(p);if(p.chip===0||!solid(p.x,p.y))return; // 【戰損】
- const c=decalCtx,n=5+(dR()*3|0),q=Array.from({length:n},(_,i)=>{const a=(i+dr(-.3,.3))/n*TAU,r=p.r*dr(.62,1.2);return[Math.cos(a)*r*1.35,Math.sin(a)*r*.8]});
+ if(!solid(p.x,p.y))return;const c=decalCtx,n=5+(dR()*3|0),q=Array.from({length:n},(_,i)=>{const a=(i+dr(-.3,.3))/n*TAU,r=p.r*dr(.62,1.2);return[Math.cos(a)*r*1.35,Math.sin(a)*r*.8]});
  c.save();c.translate(p.x+1.4,p.y+1.9);const a=dR()*TAU;c.rotate(a);c.fillStyle='rgba(20,12,8,.3)';poly(c,q);c.fill();c.restore();
  c.save();c.translate(p.x,p.y);c.rotate(a);c.fillStyle=p.c;poly(c,q);c.fill();c.strokeStyle='rgba(120,114,108,.55)';c.lineWidth=.7;c.stroke();c.restore();decalDirty=true}
 
-/*【戰損】塑膠碎片：黑框小三角，帶一點反光 */
-function stampChip(p){
- if(!solid(p.x,p.y))return;const c=decalCtx,a=dR()*TAU,n=3+(dR()*2|0),q=Array.from({length:n},(_,i)=>{const t=(i+dr(-.22,.22))/n*TAU,r=p.r*dr(.85,1.35);return[Math.cos(t)*r*1.2,Math.sin(t)*r]});
- c.save();c.translate(p.x+2,p.y+2.6);c.rotate(a);c.fillStyle='rgba(15,8,6,.4)';poly(c,q);c.fill();c.restore();
- c.save();c.translate(p.x,p.y);c.rotate(a);c.lineJoin='round';poly(c,q);c.fillStyle=p.c;c.fill();c.lineWidth=2;c.strokeStyle='#15091f';c.stroke();c.lineWidth=.9;c.strokeStyle='rgba(255,255,255,.8)';line(c,q[0].map(v=>v*.45),q[1].map(v=>v*.45));c.restore();decalDirty=true}
+/* ═════════【殘骸】戰損碎片：停下來後永久印在桌上，只是畫，不參與任何碰撞或摩擦 ═════════
+ * 形狀用 -0.5～0.5 的單位座標，飛的時候和印下去的是同一個輪廓：0 三角、1 梯形、2 貼紙屑 */
+const DEBRIS_SHAPE=[[[-.62,.4],[.6,.3],[-.08,-.62]],[[-.62,.36],[.6,.42],[.34,-.42],[-.3,-.34]],[[-.5,-.5],[.5,-.44],[.42,.5],[-.46,.44]]];
+let decalStampCount=0;
+function stampDebrisToDecal(p){
+ if(decalStampCount>=DECAL.max||!solid(p.x,p.y))return;decalStampCount++;decalDirty=true;
+ const c=decalCtx,at=(dx,dy,f)=>{c.save();c.translate(p.x+dx,p.y+dy);c.rotate(p.a);f();c.restore()};c.save();c.lineJoin='round';c.lineCap='round';
+ if(p.type==='brokenLead'){
+  const h=p.l/2,q=[[-h,-1],[-h+1.3,-.1],[-h-.7,1],[h-.9,1],[h+.8,.1],[h-.5,-1]],night=(deskLum?deskLum(p.x,p.y):.5)<.32;
+  if(p.smear)at(0,0,()=>{c.strokeStyle=night?'rgba(150,156,168,.16)':'rgba(24,24,30,.15)';for(let i=0;i<4;i++){const y=dr(2.5,7)*p.smear,x=dr(-h,h*.3);c.lineWidth=dr(1.2,2.6);line(c,[x,y],[x+dr(7,17),y+dr(-1.6,1.6)])}}); // 碳粉擦痕
+  at(1.4,1.9,()=>{poly(c,q);c.fillStyle=c.strokeStyle='rgba(12,7,5,.34)';c.lineWidth=1.5;c.fill();c.stroke()});
+  at(0,0,()=>{poly(c,q);c.lineWidth=1.5;c.strokeStyle='#111';c.stroke();c.fillStyle=p.c;c.fill();c.lineWidth=.6;c.strokeStyle=night?'rgba(214,222,234,.9)':'rgba(176,182,194,.75)';line(c,[-h+1.6,-.45],[h-1.8,-.45])});
+ }else{
+  const q=DEBRIS_SHAPE[p.sh].map(([x,y])=>[x*p.l,y*p.b]);
+  at(1.9,2.5,()=>{poly(c,q);c.fillStyle='rgba(12,7,5,.36)';c.fill()});
+  at(0,0,()=>{poly(c,q);c.fillStyle=p.c;c.fill();
+   if(p.type==='plasticShard'){const m=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],g=[q.reduce((v,e)=>v+e[0],0)/q.length,q.reduce((v,e)=>v+e[1],0)/q.length],n=q.length-1;c.lineWidth=.8;c.strokeStyle='rgba(255,255,255,.92)';line(c,m(m(q[n],q[0],.22),g,.34),m(m(q[n],q[0],.78),g,.34))} // 細白高光
+   else{const k=.46; // 捲起來的一角：露出微白背膠
+    const u=[q[2][0]+(q[1][0]-q[2][0])*k,q[2][1]+(q[1][1]-q[2][1])*k],v=[q[2][0]+(q[3][0]-q[2][0])*k,q[2][1]+(q[3][1]-q[2][1])*k],w=[(u[0]+v[0])/2-(q[2][0]-(u[0]+v[0])/2)*.75,(u[1]+v[1])/2-(q[2][1]-(u[1]+v[1])/2)*.75];
+    poly(c,q);c.lineWidth=1.5;c.strokeStyle='#111';c.stroke();poly(c,[u,v,w]);c.fillStyle='#fbf8ee';c.fill();c.lineWidth=1;c.stroke();return}
+   poly(c,q);c.lineWidth=1.5;c.strokeStyle='#111';c.stroke()})}
+ c.restore()}
 /* ── 掩體炸開：小紙片與淡淡的紙痕，永久留在桌上 ── */
 function stampPapers(o,vx,vy){
  const T=OBSTACLE_TYPES[o.kind],c=decalCtx,v=Math.hypot(vx,vy)||1,ux=vx/v,uy=vy/v,n=dInt(T.bits),ex=o.kind==='exam_stack';
@@ -1367,11 +1385,12 @@ function stampLead(p){
 /* 散架時噴出的一大把筆芯裡，挑 20～30 根短的留在桌上 */
 function keepLeads(){const L=leads.slice(-64);for(let i=0,n=Math.min(L.length,dInt(DECAL.burst));i<n;i++){const p=L[i];p.stamp=1;p.l=dr(...DECAL.len);p.vx*=.6;p.vy*=.6;if(!Array.isArray(p.c)&&p.c==='#22242b')p.c='#17181c'}}
 /* 每格檢查：停下來的就印進圖層，然後從動態清單拿掉 */
-function decalStep(){
+function decalStep(dt){
  for(const p of sparks)if(p.bit){p.z=3+Math.abs(Math.sin(p.t/p.l*Math.PI*2))*p.h*Math.max(0,1-p.t/p.l);if(p.t>=p.l)stampCrumb(p)}
+ /*【殘骸】快停下來或時間到：印上去；等貼圖更新好（out 秒）再從動態清單拿掉，中間不會閃一下。掉出桌外的直接拿掉 */
+ let gone=0;for(const p of leads)if(p.persistOnDecal){p.life-=dt;if(p.out===undefined){const flat=p.z>-1&&p.z<1&&!p.vz;if(flat&&Math.hypot(p.vx,p.vy)<18||p.life<=0){if(p.z>-1)stampDebrisToDecal(p);p.rest=1;p.vx=p.vy=p.vz=p.w=p.p=0;p.out=p.z>-1?.16:0}}else p.out-=dt;if(p.out<=0)gone=1}
+ if(gone)leads=leads.filter(p=>!(p.persistOnDecal&&p.out<=0));
  if(leads.some(p=>p.stamp&&p.rest))leads=leads.filter(p=>{if(!p.stamp||!p.rest)return true;if(p.z<-1){p.stamp=0;return true}stampLead(p);return false})}
-/* 換回合前，還在飛的也直接落地印上去 */
-function flushDecals(){for(const p of sparks)if(p.bit)stampCrumb(p);for(const p of leads)if(p.stamp&&p.z>-1)stampLead(p)}
 
 /* ───────── 特效：火花、粉塵、噴散的筆芯與蓋子（都有真正的高度） ───────── */
 let sparks=[],leads=[],lids=[],pops=[],shake=0,stop=0;
@@ -1390,7 +1409,7 @@ function spill(b,ix,iy,n=64,z=14){
 function fx(dt){
  damageDust(dt); // 【戰損】
  const wd=RULE.wind?1:GUST*.7;if(wd){for(const p of sparks)if(!p.ring)p.vx+=(p.fire?2200:3600)*wd*dt;for(const p of leads.concat(lids))if(!p.rest&&p.z>2)p.vx+=2000*wd*dt} // 粒子和斷筆芯都順風飄
- for(const p of sparks){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z=(p.z===undefined?12:p.z);p.vz=(p.vz||0)-(p.fire?1100:260)*dt;p.z=Math.max(p.z+p.vz*dt,2);const k=Math.exp(-dt*(p.fire?4:7));p.vx*=k;p.vy*=k}decalStep();sparks=sparks.filter(p=>p.t<p.l);
+ for(const p of sparks){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z=(p.z===undefined?12:p.z);p.vz=(p.vz||0)-(p.fire?1100:260)*dt;p.z=Math.max(p.z+p.vz*dt,2);const k=Math.exp(-dt*(p.fire?4:7));p.vx*=k;p.vy*=k}decalStep(dt);sparks=sparks.filter(p=>p.t<p.l);
  for(const p of leads.concat(lids)){
   if(p.rest)continue;p.vz-=2600*dt;const z0=p.z;p.z+=p.vz*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.w*dt;p.p+=p.w*.35*dt;
   const g=z0>-24&&solid(p.x,p.y)?0:-FL;
@@ -1434,7 +1453,8 @@ function render3D(){
   else if(p.fire){if(a<220){const sp=Math.hypot(p.vx,p.vy,p.vz);Q.setFromUnitVectors(V3(1,0,0),V3(p.vx,p.vz,p.vy).multiplyScalar(1/(sp||1)));put(sparkI,a++,p,clamp(sp*.05,4,34)*k+2,p.r*k+.6,p.r*k+.6,p.c)}}
   else if(b<160){Q.copy(cam.quaternion).multiply(Qr.setFromAxisAngle(Zx,p.r*7));const s=p.bit?p.r*1.15:p.r*(1.9-k*.8)*Math.min(1,k*2);put(puffI,b++,p,s,s,s,p.c)}}
  sparkI.count=a;puffI.count=b;for(const I of[sparkI,puffI]){I.instanceMatrix.needsUpdate=true;I.instanceColor.needsUpdate=true}
- let n=0;for(const p of leads){if(n>=320)break;tmp.set(p.x-TW/2,p.z+1.9,p.y-TH/2);Q.setFromEuler(Eu.set(0,-p.a,p.p,'YXZ'));put(leadI,n++,p,p.l,1,1,p.c)}leadI.count=n;leadI.instanceMatrix.needsUpdate=true;leadI.instanceColor.needsUpdate=true;
+ let n=0;const dn=[0,0,0];for(const p of leads){if(p.sh!==undefined){const I=debrisI[p.sh],k=dn[p.sh];if(k>94)continue;Q.setFromEuler(Eu.set(0,-p.a,p.p,'YXZ'));tmp.set(p.x-TW/2,p.z+.5,p.y-TH/2);put(I,k,p,p.l+3.4,1.2,p.b+3.4,'#111111');tmp.y+=.5;put(I,k+1,p,p.l,1.7,p.b,p.c);dn[p.sh]+=2;continue}if(n>=320)break; // 【殘骸】黑色大一圈墊在下面當外框
+  tmp.set(p.x-TW/2,p.z+1.9,p.y-TH/2);Q.setFromEuler(Eu.set(0,-p.a,p.p,'YXZ'));put(leadI,n++,p,p.l,1,1,p.c)}leadI.count=n;leadI.instanceMatrix.needsUpdate=true;leadI.instanceColor.needsUpdate=true;debrisI.forEach((I,i)=>{I.count=dn[i];I.instanceMatrix.needsUpdate=I.instanceColor.needsUpdate=true});
  while(lidG.length<lids.length){const k=new Kit(),p=lids[lidG.length];k.rb(34,p.h,22,4,p.c,0,-11,0);for(let i=0;i<4;i++)k.box(1.6,1.4,p.h-12,dark(p.c,.35),-9+i*6,11,0);const g=k.build();scene.add(g);lidG.push(g)}
  while(lidG.length>lids.length){const g=lidG.pop();scene.remove(g);free3(g)}
  lids.forEach((p,i)=>{lidG[i].position.set(p.x-TW/2,p.z+11.5,p.y-TH/2);lidG[i].rotation.set(p.p,-p.a,p.p*.7,'YXZ')});
@@ -1619,7 +1639,7 @@ function koLeads(p,dir,t,n,spread){const q=seeded(KO.now.seed+7);for(let i=0;i<n
 const koKeep=(m,f)=>{const v=m.visible;m.visible=false;f.push(()=>m.visible=v)};
 function koShoot(u,keys){
  const f=[],o=[u.ox,u.oy],{b,a}=u,D=models[b.who][1],At=models[a.who][a.dead?1:0],t=u.t,Y=V3(0,1,0),X0=V3(1,0,0),mix1=(p,q,k)=>p+(q-p)*k,ease=k=>1-Math.pow(1-clamp(k,0,1),3);
- models.forEach(m=>m.forEach(x=>{x.visible=false}));[...swoosh,...ringG,...haloG,...redG,...burst].forEach(m=>m.visible=false);aimM.visible=false;sparkI.count=puffI.count=0;
+ models.forEach(m=>m.forEach(x=>{x.visible=false}));[...swoosh,...ringG,...haloG,...redG,...burst].forEach(m=>m.visible=false);aimM.visible=false;sparkI.count=puffI.count=0;debrisI.forEach(I=>I.count=0);
  koKeep(stage.userData.env,f);if(stage.userData.dust)koKeep(stage.userData.dust,f);[...trails,...skTrails].forEach(t=>koKeep(t.group,f));auras.forEach(a=>koKeep(a.g,f));ghosts.forEach(h=>h.m.visible=false);STATICS.forEach(s=>s.g&&koKeep(s.g,f));lidG.forEach(g=>koKeep(g,f));
  /* 以鏡頭為準擺盒子：開口朝上偏 s，標籤面朝鏡頭再歪一點，roll 是繞長軸翻滾 */
  const spin=(p0,s,tx,ty,roll)=>{const q=koCam.quaternion,R=V3(1,0,0).applyQuaternion(q),U=V3(0,1,0).applyQuaternion(q),N=V3(0,0,1).applyQuaternion(q).addScaledVector(R,tx).addScaledVector(U,ty).normalize(),X=U.multiplyScalar(Math.cos(s)).addScaledVector(R,Math.sin(s));X.addScaledVector(N,-X.dot(N)).normalize();
@@ -1740,8 +1760,8 @@ function swapOff(){SW.on=0;SW.id=null;$('#swap').hidden=true}
 function newRound(){
  /*【線上】加入的人要等房主把桌子傳過來 */
  const far=net()&&!NET.host?OL.round:null;if(net()&&!NET.host){if(!far){G.phase='hold';G.t=0;return}Object.assign(G,{round:OL.num(far.round,1,99,1),first:far.firstTurn?1:0,side:(far.side|0)-1,gdir:far.gdir<0?-1:1,map:mapIndex(far.mapId)});if(Array.isArray(far.score))G.score=far.score.slice(0,2).map(v=>OL.num(v,0,2));OL.k=far.k|0} // 【線上】
- /* 【換桌】有抽好的桌子就用它；FEAT.swap 關掉時，選「隨機」＝整場同一張桌子，殘留完整保留 */
- flushDecals();GUST=0;recReset();const fresh=G.fresh,desk=MAP,want=G.map;G.fresh=0;G.side++;FLIP=RULE.wind?G.side%2:0;WD[0]=RULE.wind?1:-.86;WD[1]=RULE.wind?0:.5;if(SW.id!==null)G.map=mapIndex(SW.id);else if(want<0&&!fresh&&desk)G.map=MAPS.indexOf(desk);SW.id=null;/*【換桌】*/if(far){OL.loadDesk();OL.round=null}else newMap();if(net()){OL.all=STATICS.slice();OL.done=0;OL.fix=null;if(NET.host)OL.sendDesk(fresh)}G.map=want;if(!usedMapIds.includes(MAP.id))usedMapIds.push(MAP.id);/*【換桌】*/if(fresh||MAP!==desk)clearDecals(); // 【線上】
+ /* 【換桌】有抽好的桌子就用它；FEAT.swap 關掉時，選「隨機」＝整場同一張桌子。【殘骸】不管換不換桌，每小局都清空殘留 */
+ GUST=0;recReset();const fresh=G.fresh,desk=MAP,want=G.map;G.fresh=0;G.side++;FLIP=RULE.wind?G.side%2:0;WD[0]=RULE.wind?1:-.86;WD[1]=RULE.wind?0:.5;if(SW.id!==null)G.map=mapIndex(SW.id);else if(want<0&&!fresh&&desk)G.map=MAPS.indexOf(desk);SW.id=null;/*【換桌】*/if(far){OL.loadDesk();OL.round=null}else newMap();if(net()){OL.all=STATICS.slice();OL.done=0;OL.fix=null;if(NET.host)OL.sendDesk(fresh)}G.map=want;if(!usedMapIds.includes(MAP.id))usedMapIds.push(MAP.id);/*【換桌】*/clearDecals(); // 【線上】
  buildSprites();buildStage();if(MAP.big)camReset();document.body.classList.toggle('big',!!MAP.big);resize();
  G.b=START.map((q,i)=>makeBody(i,q));G.cov=STATICS.filter(o=>o.brk);acc=0;eventReset();
  leads=[];lids=[];sparks=[];pops=[];KO.now=CH.now=null;G.ko=G.cast=G.aiCast=G.hitSP=0;G.st=null;cliffEnd();clearMarks();$('#banner').classList.remove('up');SF=null;moreTrails();skTrails.forEach(t=>t.clear());trails.forEach(t=>t.clear());aim=ai=null;G.turn=G.first;G.phase='intro';G.t=0;G.shots=G.dull=0;G.paused=false;hud();
@@ -1781,14 +1801,17 @@ const comboMul=()=>FEAT.combo&&G.st&&!G.cast?1+Math.min(COMBO.max,COMBO.dmg*G.st
 function comboHit(o,J,p){const s=G.st;if(!FEAT.combo||!s||G.cast)return;const t=net()?OL.n*STEP:G.t,last=s.touch.get(o);s.touch.set(o,t);if(J<COMBO.min||last!==undefined&&t-last<COMBO.gap)return; // 【線上】
  s.combo++;snd.combo(s.combo);if(s.combo<2)return;pops=pops.filter(q=>!q.cb);pops.push({cb:1,...{x:p.x,y:p.y,t:-.15,n:0,w:-1,s:`COMBO x${s.combo}!`,c:['#f2c04b','#eda033','#e2702e','#c93b34'][Math.min(3,s.combo-2)],f:'"PLB Brush","PLB Kai"',k:Math.min(1.3,.86+s.combo*.07)}});if(s.combo>2)shake=Math.max(shake,3+s.combo)}
 /* ═════════【戰損】階段與噴射：只有畫面，用自己的亂數，不影響比賽 ═════════ */
-const DAMAGE={light:.7,heavy:.3,chips:[5,8],bits:[10,15]};
+const DAMAGE={light:.7,heavy:.3,shard:[[4,6],[6,8]],scrap:[[1,2],[2,3]],lead:[null,[8,12]]}; // 【殘骸】每種碎片幾個：[輕損, 重損]
+const SCRAP_C=['#ff2f45','#ffd81f','#19e3ff'];
 /* 依血量換階段；往更壞的階段換時才噴，每局每階段一次 */
 function damageCheck(b){
  const r=b.hp/b.max,s=r>DAMAGE.light?0:r>DAMAGE.heavy?1:2;b.damageStage=s;if(b.hp<=0||b.dead||s<=b.dmgSeen)return;b.dmgSeen=s;
- const C=colorsOf(G.build[b.who]),ld=LEAD_BOX_TYPES[b.k].ld,n=dInt(s===1?DAMAGE.chips:DAMAGE.bits),cap=s===1?n:Math.ceil(n*.45);
- for(let i=0;i<n;i++){const p=toWorld(b,{x:dr(-.7,.8)*b.hw,y:dr(-.8,.8)*b.hh}),a=dR()*TAU,v=dr(.4,1)*(s===1?620:900);
-  if(i<cap)sparks.push({bit:1,chip:i%3===2?0:1,x:p.x,y:p.y,z:14,h:dr(26,60),vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:0,t:0,l:dr(.38,.6),r:dr(4,s===1?6.5:8),c:s===1?[C.body,C.cap,'#fffaf0'][i%3]:i%2?C.cap:C.body});
-  else leads.push({...(i%4===3?{bitty:dr(.6,1)}:{stamp:1}),x:p.x,y:p.y,z:22,c:Array.isArray(ld)?ld[dR()*ld.length|0]:'#17181c',vx:Math.cos(a)*v*.5,vy:Math.sin(a)*v*.5,vz:dr(260,560),a:dR()*TAU,w:dr(-18,18),p:dr(-1,1),l:dr(12,26)})}
+ const body=colorsOf(G.build[b.who]).body,ld=LEAD_BOX_TYPES[b.k].ld,big=s-1;
+ const fly=(type,o)=>{const p=toWorld(b,{x:dr(-.8,.8)*b.hw,y:dr(-.85,.85)*b.hh}),a=Math.atan2(p.y-b.y,p.x-b.x)+dr(-.7,.7),v=big?dr(150,470):dr(110,320);
+  leads.push({type,persistOnDecal:true,life:3,x:p.x,y:p.y,z:20,vx:Math.cos(a)*v+b.vx*.2,vy:Math.sin(a)*v+b.vy*.2,vz:big?dr(280,620):dr(220,440),a:dR()*TAU,w:dr(-15,15),p:dr(-1,1),...o})};
+ for(let i=dInt(DAMAGE.shard[big]);i>0;i--){const l=big?dr(13,22):dr(11,17);fly('plasticShard',{sh:dR()<.5?0:1,l,b:l*dr(.65,1),c:i%3?body:i%2?lite(body,.28):dark(body,.22)})}
+ for(let i=dInt(DAMAGE.scrap[big]);i>0;i--){const l=dr(12,16);fly('stickerScrap',{sh:2,l,b:l*dr(.75,1),c:SCRAP_C[dR()*3|0]})}
+ if(big)for(let i=dInt(DAMAGE.lead[1]);i>0;i--)fly('brokenLead',{l:dr(8,16),c:Array.isArray(ld)?ld[dR()*ld.length|0]:dR()<.5?'#1c1d22':'#3a3d46',smear:dR()<.45?(dR()<.5?-1:1):0});
  if(leads.length>320)leads.splice(0,leads.length-320);
  const small=V.w<760||V.h<480,low=V.w<760&&toScreen(b.x,b.y,40).y<400; // 手機直向、盒子在最上面：字改跳在盒子下方，不被計時器擋到
  pops.push(s===1?{x:b.x,y:b.y,t:-.15,n:0,w:-1,s:'咔嚓!',c:'#ffdf1f',f:'"PLB Brush","PLB Kai"',k:.72,dy:low?-130:60}:{x:b.x,y:b.y,t:-.35,n:0,w:-1,s:'爆裂!!',c:'#ff5a2e',f:'"PLB Brush","PLB Kai"',k:small?.95:1.2,lw:22,dy:low?-140:118})}
