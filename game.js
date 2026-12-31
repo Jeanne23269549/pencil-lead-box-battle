@@ -1859,7 +1859,7 @@ const live={
  out(b){b.dead='fall';b.deadT=0;const q=nearest(b.x,b.y,0),d=Math.hypot(b.x-q.x,b.y-q.y)||1,nx=(b.x-q.x)/d,ny=(b.y-q.y)/d,pit=inPit(b.x,b.y)||!!MAP.pits&&look(DOUT,b.x,b.y)>20,sp=Math.hypot(b.vx,b.vy)||1,k=pit?.025:Math.max(sp,170)/sp*.6;b.vx=b.vx*k+nx*(pit?8:90);b.vy=b.vy*k+ny*(pit?8:90);b.w=b.w*.5+rnd(-3,3);b.pit=pit;b.ox=nx;b.oy=ny;closeUp(b);
   {const o=models[b.who][0];b.z=Math.min(0,o.position.y);b.q=o.quaternion.clone()}b.vz=b.tip?20:70;b.kick=0;if(!allies(b,G.b[G.turn])&&G.st)G.st.win=1;b.ax=V3(ny,0,-nx).normalize();if(!b.ax.lengthSq())b.ax.set(1,0,0);b.tw=pit?3.2:7;snd.fall();snd.scatter(.05);spill(b,-nx*380,-ny*380,56);shake=Math.max(shake,12);if(teams())hud()}};
 /*【學生證】整場打完記一次勝敗 */
-function record(win){seasonCheck();/*【段位】跨月先結算*/recordMatchResult(win).then(tierTell);/*【班級】*/if(win){SAVE.wins++;SAVE.seasonWins++;SAVE.winStreak++;SAVE.bestStreak=Math.max(SAVE.bestStreak,SAVE.winStreak)}else{SAVE.losses++;SAVE.winStreak=0}}
+function record(win){seasonCheck();/*【段位】跨月先結算*/if(net())recordMatchResult(win).then(tierTell);/*【班級】只算線上對戰*/if(win){SAVE.wins++;SAVE.seasonWins++;SAVE.winStreak++;SAVE.bestStreak=Math.max(SAVE.bestStreak,SAVE.winStreak)}else{SAVE.losses++;SAVE.winStreak=0}}
 function endRound(){
  skillHud();
  const d=[wiped(0),wiped(1)];
