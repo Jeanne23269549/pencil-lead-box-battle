@@ -15,9 +15,9 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
 <link rel="stylesheet" href="lib/fonts.css?v=63116c51">
-<link rel="stylesheet" href="style.css?v=9e7b840f">
-<link rel="stylesheet" href="paint.css?v=05aab2e4">
-<link rel="stylesheet" href="paint-img.css?v=273a15f2">
+<link rel="stylesheet" href="style.css?v=368b6703">
+<link rel="stylesheet" href="paint.css?v=c40ea17c">
+<link rel="stylesheet" href="paint-img.css?v=bb7cf4f1">
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
@@ -58,7 +58,7 @@
   <div class="work">
    <div class="who"><button data-i="0"><span>P1</span><canvas></canvas></button><button data-i="1"><span>P2</span><canvas></canvas></button><button data-i="2" hidden><span>2</span><canvas></canvas></button><button data-i="3" hidden><span>4</span><canvas></canvas></button></div>
    <div class="tabs" role="group" aria-label="設定頁"><button data-p="pick"><em>選</em>筆芯盒</button><button data-p="mod" aria-label="零件改造"><i aria-hidden="true"><i class="ic" data-i="wrench"></i></i> 零件<em>改造</em></button><button data-p="look">外觀</button><button data-p="fx">特效</button><button data-p="map"><em>選</em>場地</button></div>
-   <div id="bench"><canvas id="prev"></canvas><h2 id="bname"></h2><p id="bkind"></p><div id="stats"></div><p id="fxd"></p><div id="bskill"></div></div>
+   <div id="bench"><canvas id="prev"></canvas><div id="gfin" hidden><b><i class="ic" data-i="crown"></i>滿改神裝</b></div><h2 id="bname"></h2><p id="bkind"></p><div id="stats"></div><p id="fxd"></p><div id="bskill"></div></div>
    <div class="edge"></div><div id="pane"></div>
   </div>
   <div class="go"><p class="how">在筆芯盒上按住，往反方向拖曳再放開。抓中心走直線，抓邊角會甩尾。撞下桌或撞到散架就贏。</p><label class="rules"><input type="checkbox" id="rules" checked><span>啟用隨機課堂規則</span></label><button id="resume" hidden>繼續本局</button><button class="main" id="start">開打！</button></div>
@@ -130,15 +130,15 @@
  <p id="gwait" class="dots" role="status">載入中…</p></div></section>
 <!-- 順序很重要：函式庫 → 數值 → 雲端 → 物理 → 聲音 → 連線 → 遊戲 -->
 <script src="lib/three.min.js?v=5cede9e0"></script>
-<script src="data.js?v=7434e711"></script>
+<script src="data.js?v=f1b6eb3e"></script>
 <script src="cloud.js?v=0e086154"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
-<script src="paint.js?v=68431bc5"></script><!-- 【手繪】 -->
+<script src="paint.js?v=45ee9bde"></script><!-- 【手繪】 -->
 <script src="physics.js?v=fddf4256"></script>
 <script src="audio.js?v=f36541de"></script>
 <script src="net.js?v=d9965785"></script><!-- 【線上對戰】 -->
-<script src="game.js?v=391c5ccd"></script><!-- 對局流程 -->
+<script src="game.js?v=a4fbae27"></script><!-- 對局流程 -->
 <script src="events.js?v=8b2b37cd"></script><!-- 換手時的事件：巨手與大肥鴿 -->
-<script src="ui.js?v=792e27e3"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="ui.js?v=f4dc5611"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
 <script src="main.js?v=65bf7b1a"></script><!-- 最後載入：每格更新、開機 -->
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
