@@ -207,11 +207,11 @@ function avBind(e,f){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* C：{nick 暱稱, av 頭像, rec:[勝,敗,目前連勝,最高連勝], no 學號, coins 零用錢}；edit＝自己的，頭像可以點 */
 function sidHTML(C,edit){
- const[w,l,s,b]=C.rec||[0,0,0,0],T=rankOf(w),top=C.cls&&C.cls===classTop(),pic=avatarSVG(C.av),row=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
- return`<article class="sid" aria-label="${esc(C.nick)}的學生證"><header><b>筆芯國中</b>${top?`<i class="best">${ico('cup')}模範班</i>`:''}<strong>學生證</strong></header>
-<div class="sidb">${edit?`<button type="button" class="sidp" aria-expanded="false" aria-label="更換頭像">${pic}<em>換頭像</em></button>`:`<div class="sidp">${pic}</div>`}<dl>${row('姓名',esc(C.nick))}${edit?row('學號',esc(C.no))+row('零用錢','$'+C.coins):row('頭像',avatarOf(C.av).name)}</dl><i class="rank" data-r="${T.id}" aria-label="段位：${T.name}"><u></u>${T.name}</i><i class="seal"><span>筆芯國中</span><span>核發</span></i></div>
+ const[w,l,s,b]=C.rec||[0,0,0,0],T=rankOf(w),top=C.cls&&C.cls.c&&C.cls.c===classTop(),pic=avatarSVG(C.av),row=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+ return`<article class="sid" aria-label="${esc(C.nick)}的學生證"><header><b>筆芯國中</b>${top?`<i class="best">${ico('cup')}全校第一</i>`:''}<strong>學生證</strong></header>
+<div class="sidb">${edit?`<button type="button" class="sidp" aria-expanded="false" aria-label="更換頭像">${pic}<em>換頭像</em></button>`:`<div class="sidp">${pic}</div>`}<dl>${row('姓名',esc(C.nick))}${edit?row('學號',esc(C.no))+row('零用錢','$'+C.coins):row('頭像',avatarOf(C.av).name)}${C.cls?row('班級',`<span class="scl" data-t="${C.cls.t}">${ico(tierOf(C.cls.t).icon)}${esc(C.cls.n)}</span>`):''}</dl><i class="rank" data-r="${T.id}" aria-label="段位：${T.name}"><u></u>${T.name}</i><i class="seal"><span>筆芯國中</span><span>核發</span></i></div>
 <footer><p class="r1">戰績：${w} 勝 ${l} 敗</p><p class="r2">勝率：${winRate({wins:w,losses:l})}</p><p class="r3">最高 ${b} 連勝／目前 <u>${s}</u> 連勝</p></footer></article>`}
-const myCard=()=>({...{av:SAVE.avatarId,nick:SAVE.nickname,rec:[SAVE.wins,SAVE.losses,SAVE.winStreak,SAVE.bestStreak],cls:SAVE.classId},no:CLOUD.user?CLOUD.user.uid.slice(-6):'訪客',coins:SAVE.coins});
+const myCard=()=>({...{av:SAVE.avatarId,nick:SAVE.nickname,rec:[SAVE.wins,SAVE.losses,SAVE.winStreak,SAVE.bestStreak],cls:cardOf(0).cls},no:CLOUD.user?CLOUD.user.uid.slice(-6):'訪客',coins:SAVE.coins});
 /* 名片彈窗和收藏庫共用：上面學生證，點頭像才展開 10 宮格 */
 function sidFresh(){document.querySelectorAll('.sidbox').forEach(e=>{const h=e.querySelector('.sidh'),A=e.querySelector('.avs');h.innerHTML=sidHTML(myCard(),true);h.querySelector('.sidp').setAttribute('aria-expanded',!A.hidden)})}
 function sidOpen(e,on){const A=e.querySelector('.avs');A.hidden=!on;if(on)avGrid(A,SAVE.avatarId);e.querySelector('.sidp').setAttribute('aria-expanded',on)}
@@ -305,35 +305,59 @@ function seasonCheck(){
 /* 補給包開著就等它收起來再說 */
 function seasonTell(){if(!seasonNote||!$('#pack').hidden)return;snd.coin();toast(seasonNote,5000);seasonNote='';walletShow()}
 
-/* ═════════【班級】開始：三年二班 vs. 三年五班 ═════════ */
-const CLS={pick:'',say:''};
-/* 第一名；0 勝或同分就沒有模範班 */
-function classTop(){const n=c=>CLOUD.classes[c.id]||0,L=[...CLASSES].sort((a,b)=>n(b)-n(a));return n(L[0])>n(L[1])?L[0].id:null}
-function openCls(){
- CLS.pick='';CLS.say=CLOUD.user?'讀取中…':'';$('#cls').hidden=false;clsShow();$('#clsx').focus({preventScroll:true});
- classWatch(()=>{CLS.say='';clsBars();sidFresh()},()=>{CLS.say='現在讀不到班級排行，請稍後再試';clsBars()})}
+/* ═════════【班級】開始：自己創班、升降班 ═════════ */
+const CLS={say:'',ask:'',busy:0};
+const tierOf=id=>CLASS_TIERS.find(t=>t.id===id)||CLASS_TIERS[4];
+/* 第一名；0 勝或同分就沒有 */
+function classTop(){const[a,b]=CLOUD.top;return a&&a.w>(b?b.w:0)?a.code:null}
+function clsWatch(){classWatch(()=>{CLS.say='';clsBars();sidFresh()},()=>{CLS.say='現在讀不到班級排行，請稍後再試';clsBars()})}
+function openCls(){CLS.ask='';CLS.busy=0;CLS.say=CLOUD.user?'讀取中…':'';$('#cls').hidden=false;clsShow();$('#clsx').focus({preventScroll:true});clsWatch()}
 function closeCls(){$('#cls').hidden=true;classWatch(null);$('#clsb').focus({preventScroll:true})}
+const clsForm=(id,label,ph,max,btn,o='')=>`<form class="cfm" data-f="${id}"><label>${label}<input maxlength="${max}" placeholder="${ph}" autocomplete="off" spellcheck="false" ${o} required></label><button class="gbtn">${btn}</button></form>`;
+/* 上半部：沒有班級就創班或加入；有班級就是門牌。輸入到一半不會被即時更新洗掉 */
 function clsShow(){
- const me=classOf(SAVE.classId),p=classOf(CLS.pick);
- $('#clsm').innerHTML=CLOUD.local?'<p>這個版本沒有連到雲端。請到遊戲網站登入帳號，就能加入班級。</p>':
-  (me?`<p class="cmy">你是 <b>${me.name}</b> 的學生。每贏一場，就幫班上加 1 勝。</p>`:
-   p?`<p class="cmy">確定加入 <b>${p.name}</b> 嗎？加入後就不能換班。</p><div class="cok"><button class="gbtn" data-cj="yes">確定加入</button><button class="nback" data-cj="no">再想想</button></div>`:
-   `<p class="cmy">選一個班級加入。加入後就不能換班。</p><div class="cpk">${CLASSES.map(c=>`<button class="gbtn" data-cp="${c.id}">${c.name}</button>`).join('')}</div>`)+
-  `<h3>班級總勝場</h3><div class="crk" role="list">${CLASSES.map(c=>`<div role="listitem" data-c="${c.id}" class="${c.id===SAVE.classId?'me':''}"><em></em><b>${c.name}</b><div><i></i></div><span></span></div>`).join('')}</div><p id="clsay" role="status"></p><p class="cse">本月你贏了 ${SAVE.seasonWins} 場，月底以「${rankOf(SAVE.seasonWins).name}」結算可領 $${rankOf(SAVE.seasonWins).pay}</p>`;
+ const has=!!SAVE.classId,own=has&&CLOUD.mine&&CLOUD.user&&CLOUD.mine.owner===CLOUD.user.uid,A=CLS.ask;
+ $('#clsm').innerHTML=CLOUD.local?'<p>這個版本沒有連到雲端。請到遊戲網站登入帳號，就能創班或加入班級。</p>':
+  (has?`<div id="cplate"></div>`+(A==='rename'?clsForm('rename','新的班名','2～8 個字',8,'改名')+'<button class="nback" data-c="no">取消</button>':
+    A==='leave'?`<p class="cmy">確定要離開嗎？這個月就不能再換班了，之前的戰績會留在這個班。${own?'你是班長，離開後沒有人能改班名。':''}</p><div class="cok"><button class="gbtn" data-c="leave">確定離開</button><button class="nback" data-c="no">再想想</button></div>`:
+    `<div class="cac"><button class="gbtn" data-c="copy">複製班級代碼</button>${own?'<button class="gbtn b" data-c="rename">改班名</button>':''}<button class="nback" data-c="askleave">離開班級</button></div>`):
+   `<div class="cnew">${clsForm('new','創一個新班級','幫班級取名字',8,'創建班級')}${clsForm('join','加入同學的班級','6 碼班級代碼',9,'加入','autocapitalize="characters"')}</div>`)+
+  `<p id="clserr" role="alert"></p><h3>全校班級排行</h3><div class="crk" role="list"></div><p id="clsay" role="status"></p><details class="ctl"><summary>階級怎麼算</summary><ul>${CLASS_TIERS.map(t=>`<li><span class="scl" data-t="${t.id}">${ico(t.icon)}${t.name}</span>${t.total?`滿 ${t.total} 場，而且勝率 ${t.rate}% 以上`:'剛創班，或還不到普通班'}</li>`).join('')}</ul><p>每打完一場都會重算，勝率掉下來就會降班。</p></details><p class="cse">本月你贏了 ${SAVE.seasonWins} 場，月底以「${rankOf(SAVE.seasonWins).name}」結算可領 $${rankOf(SAVE.seasonWins).pay}</p>`;
  clsBars()}
-/* 排行條：只改寬度和順序，名次變動時會滑過去 */
+/* 門牌和排行：雲端一有變動就重畫 */
 function clsBars(){
- const n=c=>CLOUD.classes[c.id]||0,mx=Math.max(1,...CLASSES.map(n)),top=classTop();
- document.querySelectorAll('.crk>div').forEach(e=>{const c=classOf(e.dataset.c),r=CLASSES.filter(q=>n(q)>n(c)).length+1;e.style.order=r;e.querySelector('em').textContent=r;e.querySelector('i').style.width=n(c)/mx*100+'%';e.querySelector('span').innerHTML=(c.id===top?ico('cup'):'')+n(c)+' 勝'});
- if($('#clsay'))$('#clsay').textContent=CLS.say}
+ const m=CLOUD.mine,P=$('#cplate'),R=$('#clsm .crk'),top=classTop();if(!R)return;
+ if(P){const k=m&&classRisk(m.w,m.l);P.className=m?'tf':'';P.dataset.t=m?m.tier.id:'';P.innerHTML=m?`<div class="cpn"><i class="tic">${ico(m.tier.icon)}</i><div><b>${esc(m.name)}</b><em>${m.tier.name}</em></div></div><p><span>${m.w} 勝 ${m.l} 敗</span><span>勝率 ${classRate(m.w,m.l)}%</span>${CLOUD.rank?`<span>全校第 ${CLOUD.rank} 名</span>`:''}</p><p class="cod">班級代碼 <code>${m.code}</code></p>`+(k?`<p class="crisk">${ico('warn')}保級警報：再輸幾場可能跌回【${k.name}】！</p>`:''):'<p>讀取班級中…</p>'}
+ const L=CLOUD.top.slice();if(m&&!L.some(c=>c.code===m.code)&&CLOUD.rank)L.push(m);const mx=Math.max(1,...L.map(c=>c.w));
+ R.innerHTML=L.map(c=>{const r=c.code===(m&&m.code)&&!CLOUD.top.some(q=>q.code===c.code)?CLOUD.rank:CLOUD.top.filter(q=>q.w>c.w).length+1;
+  return`<div role="listitem" data-t="${c.tier.id}" class="${m&&m.code===c.code?'me':''}"><em>${r}</em><span class="cnm"><b>${esc(c.name)}</b><small>${ico(c.tier.icon)}${c.tier.name}</small></span><div><i style="width:${c.w/mx*100}%"></i></div><span>${c.code===top?ico('cup'):''}${c.w} 勝 ${c.l} 敗</span>${SAVE.classId||CLOUD.local?'':`<button data-j="${c.code}" aria-label="加入${esc(c.name)}">加入</button>`}</div>`}).join('');
+ const S=$('#clsay');if(S)S.textContent=CLS.say||(L.length||CLOUD.local?'':'還沒有任何班級，來創第一個吧！')}
+/* 雲端動作：按鈕先鎖住，做完重畫；失敗就把原因寫出來 */
+async function clsDo(f,ok){
+ if(CLS.busy)return;CLS.busy=1;const lock=v=>document.querySelectorAll('#clsm :is(button,input)').forEach(b=>b.disabled=v);lock(true);$('#clserr').textContent='';const u=CLOUD.user;
+ try{await f();if(CLOUD.user!==u)return;CLS.busy=0;CLS.ask='';clsShow();clsWatch();sidFresh();snd.coin();toast(ok(),2600)}
+ catch(e){CLS.busy=0;lock(false);if($('#clserr'))$('#clserr').textContent=classSay(e);if(!e.say)console.warn('班級：',e&&(e.code||e.message))}}
 $('#clsb').onclick=()=>{snd.init();snd.tick(.3);openCls()};
-$('#cls').addEventListener('click',e=>{if(e.target.id==='cls')return closeCls();const t=e.target.closest('button');if(!t)return;const d=t.dataset;snd.init();snd.tick(.3);
- if(t.id==='clsx')return closeCls();
- if(d.cp)CLS.pick=d.cp;
- else if(d.cj==='no')CLS.pick='';
- else if(d.cj==='yes'&&!SAVE.classId&&classOf(CLS.pick)){SAVE.classId=CLS.pick;CLS.pick='';writeSave();flushCloud();snd.coin();toast(`加入${classOf(SAVE.classId).name}了！`);sidFresh()}
- clsShow();const f=$('#clsm button')||$('#clsx');f.focus({preventScroll:true})});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cls').hidden)closeCls()});
+$('#cls').addEventListener('submit',e=>{e.preventDefault();snd.init();const v=e.target.querySelector('input').value,k=e.target.dataset.f;
+ if(k==='new')clsDo(()=>createClass(v),()=>`「${CLOUD.mine.name}」成立了！把代碼傳給同學吧`);else if(k==='join')clsDo(()=>joinClass(v),()=>`加入「${CLOUD.mine.name}」了！`);else clsDo(()=>renameClass(v),()=>`班名改成「${CLOUD.mine.name}」了`)});
+$('#cls').addEventListener('click',e=>{if(e.target.id==='cls')return closeCls();const t=e.target.closest('button');if(!t||t.closest('form'))return;const c=t.dataset.c;snd.init();snd.tick(.3);
+ if(t.id==='clsx')return closeCls();if(CLS.busy)return;
+ if(t.dataset.j)return clsDo(()=>joinClass(t.dataset.j),()=>`加入「${CLOUD.mine.name}」了！`);
+ if(c==='leave')return clsDo(leaveClass,()=>'已經離開班級');
+ if(c==='copy'){const s=SAVE.classId,ok=()=>{t.textContent='已複製！';setTimeout(()=>t.textContent='複製班級代碼',1600)},no=()=>{const g=getSelection(),r=document.createRange();r.selectNodeContents($('#cplate code'));g.removeAllRanges();g.addRange(r);$('#clserr').textContent='請長按代碼複製'};try{navigator.clipboard.writeText(s).then(ok,no)}catch(x){no()}return}
+ if(c==='askleave'&&!classCanLeave()){$('#clserr').textContent='這個月已經換過班了，下個月才能再換';return}
+ if(c){CLS.ask=c==='askleave'?'leave':c==='rename'?'rename':'';clsShow();const f=$('#clsm input')||$('#clsm [data-c]');if(f)f.focus({preventScroll:true})}});
+$('#cls').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeCls()});
+/* 升班／降班橫幅：等整場結束的畫面出來才跳，點一下就收起來 */
+let tierQ=null,tierT=0;
+function tierTell(r){if(!r||r.tierChange==='NONE')return;tierQ=r;tierTry()}
+function tierTry(){
+ clearTimeout(tierT);if(!tierQ)return;if(!CLOUD.user){tierQ=null;return}if($('#over').hidden&&$('#menu').hidden||!$('#pack').hidden){tierT=setTimeout(tierTry,250);return}
+ const r=tierQ,up=r.tierChange==='UP',e=$('#tierup');tierQ=null;e.className=up?'up':'down';
+ e.innerHTML=`<div class="tub"><h2>${ico(up?'party':'warn')}${up?'恭喜升班！':'班級降級！'}</h2><p><span class="tf" data-t="${r.oldTier.id}">${ico(r.oldTier.icon)}${r.oldTier.name}</span><b aria-hidden="true">➜</b><span class="tf" data-t="${r.newTier.id}">${ico(r.newTier.icon)}${r.newTier.name}</span></p>${up?'':'<small>快找班上同學一起打回來！</small><i class="tux" aria-hidden="true"></i>'}</div>`+(up&&!calm?Array.from({length:lowEnd?26:48},(_,i)=>`<i class="tuc" style="left:${50+(Math.random()-.5)*30}%;--x:${((Math.random()-.5)*90).toFixed(1)}vw;--y:${(-18-Math.random()*46).toFixed(1)}vh;--r:${(Math.random()*1400-700)|0}deg;--d:${(Math.random()*.25).toFixed(2)}s;background:${['#ffc93d','#e2402f','#19b8e0','#7a48b8','#fff6da'][i%5]}"></i>`).join(''):'');
+ e.hidden=false;if(up)snd.cheer(1);else{snd.timeoutBuzzer();snd.redpen(4)}clearTimeout(tierT);tierT=setTimeout(tierOff,up?4200:4600)}
+function tierOff(){clearTimeout(tierT);$('#tierup').hidden=true}
+$('#tierup').onclick=tierOff;
 /* ═════════【班級】結束 ═════════ */
 /* 登出：先把進度存完；真的存不上去才問 */
 $('#mout').onclick=async()=>{const b=$('#mout');if(net()){NET.leave();OL.exit()}b.disabled=true;b.textContent='存檔中';let ok=true;try{ok=await logout(b.dataset.sure==='1')}catch(e){ok=false}b.disabled=false;

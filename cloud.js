@@ -76,21 +76,65 @@ async function enterAccount(u,seed){
  if(snap.exists())d=snap.data();
  else{d={...readSave(seed||{}),rev:1,by:CLOUD.by};await inTime(F.setDoc(ref,{...JSON.parse(JSON.stringify(d)),updatedAt:F.serverTimestamp()}),15000)}
  clearTimeout(CLOUD.timer);takeSave(d);Object.assign(CLOUD,{user:u,rev:d.rev|0,last:JSON.stringify(packSave()),again:false,timer:0,tries:0,state:'ok'});CLOUD.on('in')}
-function leaveAccount(){clearTimeout(CLOUD.timer);Object.assign(CLOUD,{user:null,rev:0,last:'',again:false,timer:0,job:null,state:'off',classes:{}});classWatch(null);takeSave({})}
+function leaveAccount(){clearTimeout(CLOUD.timer);Object.assign(CLOUD,{user:null,rev:0,last:'',again:false,timer:0,job:null,state:'off',mine:null,top:[],rank:0});classWatch(null);takeSave({})}
 
-/* ═════════【班級】開始：classes/{班級} 只有一個欄位 totalWins ═════════ */
-CLOUD.classes={};let classStop=null;
-const classTake=s=>{const o={};s.forEach(d=>{if(classOf(d.id))o[d.id]=Math.max(0,d.data().totalWins|0)});CLOUD.classes=o};
-/* 登入時讀一次，學生證才知道誰是模範班 */
-async function classLoad(){if(!CLOUD.user)return;try{classTake(await CLOUD.fb.getDocs(CLOUD.fb.collection(CLOUD.db,'classes')))}catch(e){}}
+/* ═════════【班級】開始 ═════════
+ * classes/{代碼}      {name 班名, owner 班長的 uid, totalWins, totalLosses, tierId}
+ * classNames/{班名}   {code}  保留班名，才不會重複
+ * CLOUD.mine 自己的班、CLOUD.top 總勝場前 10 名、CLOUD.rank 自己班的名次
+ */
+Object.assign(CLOUD,{mine:null,top:[],rank:0});let classStop=[],classRetry=[];
+const classRef=c=>CLOUD.fb.doc(CLOUD.db,'classes',c),nameRef=n=>CLOUD.fb.doc(CLOUD.db,'classNames',n.toLowerCase());
+const classRow=(code,d)=>{const n=v=>Math.max(0,v|0),w=n(d.totalWins),l=n(d.totalLosses);return{code,name:cleanClass(d.name)||'沒有名字',owner:d.owner,w,l,tier:getClassTier(w,l)}};
+const topQuery=()=>{const F=CLOUD.fb;return F.query(F.collection(CLOUD.db,'classes'),F.orderBy('totalWins','desc'),F.limit(10))};
+const topTake=s=>{const L=[];s.forEach(d=>{if(classCode(d.id))L.push(classRow(d.id,d.data()))});CLOUD.top=L};
+/* 自己班的名次：在前 10 名裡就直接數，不在才問雲端 */
+async function classRank(){
+ const m=CLOUD.mine;if(!m){CLOUD.rank=0;return}const i=CLOUD.top.findIndex(c=>c.code===m.code);if(i>=0){CLOUD.rank=CLOUD.top.filter(c=>c.w>m.w).length+1;return}
+ const F=CLOUD.fb,q=await F.getCountFromServer(F.query(F.collection(CLOUD.db,'classes'),F.where('totalWins','>',m.w)));CLOUD.rank=q.data().count+1}
+/* 登入時讀一次，學生證才有班級；班級已經不在就當作沒有班 */
+async function classLoad(){
+ const u=CLOUD.user,F=CLOUD.fb;if(!u)return;
+ try{const c=SAVE.classId;if(c){const s=await F.getDocFromServer(classRef(c));if(CLOUD.user!==u||SAVE.classId!==c)return;if(s.exists())CLOUD.mine=classRow(c,s.data());else{SAVE.classId=null;CLOUD.mine=null;saveToCloud()}}
+  const t=await F.getDocs(topQuery());if(CLOUD.user!==u)return;topTake(t);await classRank()}catch(e){}}
 /* 面板開著才即時更新；f 傳 null 就停止 */
 function classWatch(f,bad){
- if(classStop){classStop();classStop=null}if(!f||!CLOUD.user)return;
- classStop=CLOUD.fb.onSnapshot(CLOUD.fb.collection(CLOUD.db,'classes'),s=>{classTake(s);f()},e=>{classStop=null;bad(e)})}
-/* 贏一場幫班上加 1 */
-function classWin(){
- const id=SAVE.classId;if(!CLOUD.user||!id)return;CLOUD.classes[id]=(CLOUD.classes[id]||0)+1;
- CLOUD.fb.setDoc(CLOUD.fb.doc(CLOUD.db,'classes',id),{totalWins:CLOUD.fb.increment(1)},{merge:true}).catch(e=>console.warn('班級加分失敗：',e&&e.code))}
+ classStop.forEach(q=>q());classStop=[];if(!f||!CLOUD.user)return;const F=CLOUD.fb,c=SAVE.classId,no=e=>{classWatch(null);bad(e)},go=()=>classRank().then(f,f);
+ classStop.push(F.onSnapshot(topQuery(),s=>{topTake(s);f();go()},no));
+ if(c)classStop.push(F.onSnapshot(classRef(c),s=>{if(s.exists()&&SAVE.classId===c){CLOUD.mine=classRow(c,s.data());f();go()}},no))}
+const classErr=t=>Object.assign(new Error(t),{say:t});
+const classSay=e=>e&&e.say||(e&&/unavailable|offline|network/.test(e.code||e.message)?'連不上雲端，請檢查網路後再試一次':e&&e.code==='permission-denied'?'雲端沒有接受，請重新整理後再試一次':'發生錯誤，請再試一次');
+/* 先把自己的存檔存好，規則才查得到你現在在哪一班 */
+async function classSync(){await inTime(flushCloud(),15000);if(cloudDirty()&&CLOUD.state==='error')throw cloudErr('permission-denied')}
+async function classEnter(code,d){SAVE.classId=code;CLOUD.mine=classRow(code,d);CLOUD.rank=0;try{await classSync()}catch(e){if(CLOUD.state==='error'){SAVE.classId=null;CLOUD.mine=null;saveToCloud()}throw e}} // 斷線就先留著，連上後會自己存好
+/* 創班：班名和班級一起建立，只要有一樣不行就都不建 */
+async function createClass(text){
+ const q=className(text);if(q.err)throw classErr(q.err);if(SAVE.classId)throw classErr('你已經有班級了');await classSync();
+ const F=CLOUD.fb,code=newClassCode(),d={name:q.name,owner:CLOUD.user.uid,totalWins:0,totalLosses:0,tierId:'cow'};
+ await inTime(F.runTransaction(CLOUD.db,async t=>{if((await t.get(nameRef(q.name))).exists())throw classErr('這個班名已經有人用了');if((await t.get(classRef(code))).exists())throw classErr('請再按一次');t.set(classRef(code),d);t.set(nameRef(q.name),{code})}),15000);
+ await classEnter(code,d)}
+async function joinClass(text){
+ const code=classCode(text);if(!code)throw classErr('班級代碼是 6 個英文字母或數字');if(SAVE.classId)throw classErr('你已經有班級了');
+ const s=await inTime(CLOUD.fb.getDocFromServer(classRef(code)),15000);if(!s.exists())throw classErr('找不到這個班級，請檢查代碼');await classEnter(code,s.data())}
+const classCanLeave=()=>SAVE.classMove!==twMonth();
+async function leaveClass(){
+ if(!classCanLeave())throw classErr('這個月已經換過班了，下個月才能再換');const c=SAVE.classId,m=SAVE.classMove,o=CLOUD.mine;SAVE.classId=null;SAVE.classMove=twMonth();CLOUD.mine=null;CLOUD.rank=0;
+ try{await classSync()}catch(e){if(CLOUD.state==='error'){SAVE.classId=c;SAVE.classMove=m;CLOUD.mine=o;saveToCloud()}throw e}}
+/* 改班名：只有班長可以 */
+async function renameClass(text){
+ const q=className(text),m=CLOUD.mine;if(q.err)throw classErr(q.err);if(!m||m.owner!==CLOUD.user.uid)throw classErr('只有班長可以改名');if(q.name===m.name)return;const F=CLOUD.fb;
+ await inTime(F.runTransaction(CLOUD.db,async t=>{const n=await t.get(nameRef(q.name)),c=await t.get(classRef(m.code));if(n.exists()&&n.data().code!==m.code)throw classErr('這個班名已經有人用了');
+  const old=c.data().name;t.update(classRef(m.code),{name:q.name});if(!n.exists())t.set(nameRef(q.name),{code:m.code});if(old.toLowerCase()!==q.name.toLowerCase())t.delete(nameRef(old))}),15000);
+ m.name=q.name}
+/* 打完一場：班級記一勝或一敗，重算階級，回傳有沒有升降班。斷線時先記著，連上再補 */
+async function recordMatchResult(isWin,code=SAVE.classId){
+ const none={tierChange:'NONE',oldTier:null,newTier:null},u=CLOUD.user;if(!u||!code)return none;
+ try{return await CLOUD.fb.runTransaction(CLOUD.db,async t=>{
+  const s=await t.get(classRef(code));if(!s.exists())return none;const o=classRow(code,s.data()),w=o.w+(isWin?1:0),l=o.l+(isWin?0:1),oldTier=getClassTier(o.w,o.l),newTier=getClassTier(w,l);
+  t.update(classRef(code),{totalWins:w,totalLosses:l,tierId:newTier.id});if(CLOUD.mine&&CLOUD.mine.code===code)Object.assign(CLOUD.mine,{w,l,tier:newTier});
+  const a=CLASS_TIERS.indexOf(oldTier),b=CLASS_TIERS.indexOf(newTier);return{tierChange:b<a?'UP':b>a?'DOWN':'NONE',oldTier,newTier}})}
+ catch(e){if(e&&/unavailable|offline|network|deadline/.test(e.code||e.message))classRetry.push([isWin,code,u.uid]);else console.warn('班級戰績沒記到：',e&&e.code);return none}}
+addEventListener('online',()=>{const L=classRetry;classRetry=[];for(const[w,c,id]of L)if(CLOUD.user&&CLOUD.user.uid===id&&SAVE.classId===c)recordMatchResult(w,c)});
 /* ═════════【班級】結束 ═════════ */
 
 async function register(email,password,nickname,avatarId){

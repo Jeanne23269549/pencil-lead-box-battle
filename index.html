@@ -6,7 +6,7 @@
 <title>筆芯盒大戰 3D</title>
 <meta name="claude:search" content="筆芯盒大戰 3D (Pencil Lead Box Battle 3D) is a hand-painted 3D browser game, with brush strokes and ink lines, about flicking mechanical-pencil lead cases across desks from Taiwanese school life. A player picks one of 20 modelled cases, modifies it, then drags back and releases to shoot; losers tumble off the desk to the classroom floor. Nineteen desks with their own rooms, some made of several tables with gaps. Best of three against the computer, on one screen, in 2v2 teams, or online with a friend by room code; similar to desk finger-flick or carrom games.">
 <!-- 【加速】登入畫面要用的先抓；其他的等畫面出來再抓 -->
-<link rel="preload" href="lib/plb-brush.woff2?v=086cc446" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-brush.woff2?v=259ae58f" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-kai.woff2?v=3139feda" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-desk.woff2?v=1c81f017" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/f-desk.webp?v=a4e49761" as="image">
@@ -14,10 +14,10 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link rel="stylesheet" href="lib/fonts.css?v=8b523447">
-<link rel="stylesheet" href="style.css?v=657ef576">
-<link rel="stylesheet" href="paint.css?v=35781887">
-<link rel="stylesheet" href="paint-img.css?v=f1927290">
+<link rel="stylesheet" href="lib/fonts.css?v=97d95b8b">
+<link rel="stylesheet" href="style.css?v=ae007cfc">
+<link rel="stylesheet" href="paint.css?v=16a40271">
+<link rel="stylesheet" href="paint-img.css?v=5573bf4b">
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
@@ -96,6 +96,8 @@
  <div id="vs" role="status" aria-label="對戰雙方的學生證" hidden><div class="vsc"></div><b aria-hidden="true">VS</b><div class="vsc"></div></div>
  <!-- 【班級】 -->
  <section id="cls" role="dialog" aria-modal="true" aria-label="我的班級" hidden><div class="nbox"><button id="clsx" aria-label="關閉">✕</button><h2><i class="ic" data-i="school"></i>我的班級</h2><div id="clsm"></div></div></section>
+ <!-- 【班級】升班／降班橫幅 -->
+ <div id="tierup" role="status" hidden></div>
  <!-- 【收藏庫】開始 -->
  <section id="col" role="dialog" aria-modal="true" aria-label="我的收藏庫" hidden><div class="cbook">
   <button id="colx" aria-label="關閉">✕</button><h2>我的收藏庫</h2>
@@ -123,15 +125,15 @@
  <p id="gwait" class="dots" role="status">載入中…</p></div></section>
 <!-- 順序很重要：函式庫 → 數值 → 雲端 → 物理 → 聲音 → 連線 → 遊戲 -->
 <script src="lib/three.min.js?v=5cede9e0"></script>
-<script src="data.js?v=a3981b19"></script>
-<script src="cloud.js?v=6b326839"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
-<script src="paint.js?v=6ed13566"></script><!-- 【手繪】 -->
+<script src="data.js?v=365f5fad"></script>
+<script src="cloud.js?v=2f6bf76c"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
+<script src="paint.js?v=a8d5b298"></script><!-- 【手繪】 -->
 <script src="physics.js?v=2891fc78"></script>
 <script src="audio.js?v=d13a8b97"></script>
 <script src="net.js?v=7fa4afe4"></script><!-- 【線上對戰】 -->
-<script src="game.js?v=3feeed4c"></script><!-- 對局流程 -->
+<script src="game.js?v=b5b090d7"></script><!-- 對局流程 -->
 <script src="events.js?v=f2964516"></script><!-- 換手時的事件：巨手與大肥鴿 -->
-<script src="ui.js?v=efd9685c"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="ui.js?v=2a4bcdf0"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
 <script src="main.js?v=43e144b9"></script><!-- 最後載入：每格更新、開機 -->
 </body>
 </html>
