@@ -97,6 +97,8 @@ const PT=(()=>{
   ice:c=>{pl(c,[[0,-12],[11,-6],[0,0],[-11,-6]]);fi(c,'#d9f4fa');pl(c,[[-11,-6],[0,0],[0,13],[-11,6]]);fi(c,'#8fd0e2');pl(c,[[11,-6],[0,0],[0,13],[11,6]]);fi(c,'#5fb0ca');ln(c,[-8,-1],[-8,4])},
   sumo:c=>{c.save();c.lineWidth=3;ln(c,[-13,-2],[13,-2]);c.restore();for(const x of[-10,10]){rb(c,x-2.500,-10,5,16,1.500);fi(c,'#6a6f78')}for(const x of[-5.500,5.500]){rb(c,x-1.800,-7,3.600,10,1);fi(c,'#d8402f')}},
   bell:c=>{el(c,0,9.500,3,3);fi(c,'#c4452f');c.beginPath();c.moveTo(-11,8);c.bezierCurveTo(-7,4,-9,-11,0,-11);c.bezierCurveTo(9,-11,7,4,11,8);c.closePath();fi(c,'#f0b52e');el(c,0,-12,2,2);fi(c,'#f0b52e')},
+  chat:c=>{c.beginPath();c.moveTo(-13,-10);c.lineTo(13,-11);c.lineTo(12,5);c.lineTo(0,6);c.lineTo(-7,13);c.lineTo(-6,6);c.lineTo(-13,5);c.closePath();fi(c,'#fff6da');for(const x of[-6,0,6]){el(c,x,-3,1.8,1.8);c.fillStyle='#1c1c20';c.fill()}},
+  school:c=>{rb(c,-13,-3,26,15,1);fi(c,'#e8c98a');pl(c,[[-7,-3],[0,-9],[7,-3],[7,12],[-7,12]]);fi(c,'#c4452f');ln(c,[0,-9],[0,-14]);pl(c,[[0,-14],[7,-12],[0,-10]]);fi(c,'#e9ae2c');rb(c,-2.500,4,5,8,.5);fi(c,'#5a3216');el(c,0,-1,2.200,2.200);fi(c,'#fff6da');for(const x of[-10.500,10.500]){rb(c,x-1.500,1,3,4,.5);fi(c,'#8fd0e2')}},
   party:c=>{pl(c,[[-13,13],[-6,-5],[6,7]]);fi(c,'#e9ae2c');ln(c,[-10,6],[-4,10]);for(const[x,y,k]of[[4,-10,'#d8402f'],[11,-3,'#3c8fb0'],[9,-12,'#5f9a4c'],[12,6,'#e9ae2c']]){el(c,x,y,2,2);fi(c,k)}c.beginPath();c.moveTo(0,-1);c.bezierCurveTo(1,-7,5,-5,8,-8);c.stroke()},
   coin:c=>{el(c,0,0,12,12);fi(c,'#e9a51f');el(c,0,0,8.500,8.500);fi(c,'#ffd257');c.save();c.lineWidth=2.600;ln(c,[0,-5],[0,5]);c.restore()}};
  /* 木框：黑板、拉霸機、收藏冊共用，只差中間的顏色 */

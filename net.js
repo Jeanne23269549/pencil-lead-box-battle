@@ -16,6 +16,7 @@ const NET_CFG={
  prefix:'plb-box-battle-', // 房號前面加這串，才不會和別人的程式撞號
  letters:'23456789ABCDEFGHJKMNPQRSTUVWXYZ', // 去掉 0/O、1/I/L 這些容易看錯的字
  beat:2000,                // 每 2 秒報一次平安
+ emote:2500,               // 【短語】兩句之間至少隔這麼久
  dead:15000,               // 15 秒沒消息就算斷線
  deadAway:90000,           // 對方只是切到別的畫面時，多等一下
  wait:20000,               // 加入房間最多等這麼久
@@ -40,6 +41,9 @@ const NET={
  send(o){if(this.state!=='on')return;const s=JSON.stringify(o),L=NET_CFG.chunk;
   for(let i=0;i<s.length;i+=L){const f={s:++this.out,d:s.slice(i,i+L)};if(i+L>=s.length)f.e=1;if(this.link.sure)this.link.tx(f);else this.pend.push({f,t:0})}
   this.flush()},
+ /* 【短語】送出一句；還在冷卻就回傳 false */
+ emoteAt:0,
+ emote(id){const n=Date.now();if(this.state!=='on'||n-this.emoteAt<NET_CFG.emote)return false;this.emoteAt=n;this.send({type:'EMOTE',id});return true},
  leave(){if(this.state==='on')this.raw({bye:1});const k=this.link;this.link=null;this.reset();if(k)setTimeout(()=>k.end(),250)}, // 留一點時間讓「我走了」送出去
  /* 顯示與輸入：不分大小寫，貼上 PEN-8A3K 也可以 */
  show(){return'PEN-'+this.code},

@@ -50,7 +50,7 @@ function boot(d){
  ()=>{G.b=START.map((q,i)=>makeBody(i,q));initSkillFx();buildAuras();if(G.view0){setView(G.view0);Object.assign(VW,VT)}$('#vhint').hidden=!!G.hint;hud();pane()},
  ()=>{
   if(d&&d.live&&Array.isArray(d.score)){Object.assign(G,{score:d.score,round:d.round,first:d.first,live:true,sp:Array.isArray(d.sp)?d.sp.map(v=>clamp(+v||0,0,100)):Array(NB()).fill(50)});$('#menu').hidden=true;const o=CLASS_RULES.find(q=>q.id===d.rule);if(o){RULE=o;G.ruled=1}if(FEAT.swap&&Array.isArray(d.used)){usedMapIds=d.used.filter(q=>MAPS.some(M=>M.id===q));if(MAPS.some(M=>M.id===d.mid))SW.id=d.mid}newRound()}
-  if(CLOUD.local)dailyCheck(); // 【補給包】有帳號的在登入後才檢查
+  if(CLOUD.local){if(seasonCheck())writeSave();dailyCheck();seasonTell()} // 【補給包】有帳號的在登入後才檢查
   bootDone();fromInvite(); // 【線上】
   warm().then(start)}];
  const go=()=>{const f=S.shift();if(!f)return;f();if(CLOUD.local)go();else setTimeout(go,0)};go();

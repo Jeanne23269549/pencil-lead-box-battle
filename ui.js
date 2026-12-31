@@ -207,11 +207,11 @@ function avBind(e,f){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* C：{nick 暱稱, av 頭像, rec:[勝,敗,目前連勝,最高連勝], no 學號, coins 零用錢}；edit＝自己的，頭像可以點 */
 function sidHTML(C,edit){
- const[w,l,s,b]=C.rec||[0,0,0,0],pic=avatarSVG(C.av),row=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
- return`<article class="sid" aria-label="${esc(C.nick)}的學生證"><header><b>筆芯國中</b><strong>學生證</strong></header>
-<div class="sidb">${edit?`<button type="button" class="sidp" aria-expanded="false" aria-label="更換頭像">${pic}<em>換頭像</em></button>`:`<div class="sidp">${pic}</div>`}<dl>${row('姓名',esc(C.nick))}${edit?row('學號',esc(C.no))+row('零用錢','$'+C.coins):row('頭像',avatarOf(C.av).name)}</dl><i class="seal"><span>筆芯國中</span><span>核發</span></i></div>
+ const[w,l,s,b]=C.rec||[0,0,0,0],T=rankOf(w),top=C.cls&&C.cls===classTop(),pic=avatarSVG(C.av),row=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+ return`<article class="sid" aria-label="${esc(C.nick)}的學生證"><header><b>筆芯國中</b>${top?`<i class="best">${ico('cup')}模範班</i>`:''}<strong>學生證</strong></header>
+<div class="sidb">${edit?`<button type="button" class="sidp" aria-expanded="false" aria-label="更換頭像">${pic}<em>換頭像</em></button>`:`<div class="sidp">${pic}</div>`}<dl>${row('姓名',esc(C.nick))}${edit?row('學號',esc(C.no))+row('零用錢','$'+C.coins):row('頭像',avatarOf(C.av).name)}</dl><i class="rank" data-r="${T.id}" aria-label="段位：${T.name}"><u></u>${T.name}</i><i class="seal"><span>筆芯國中</span><span>核發</span></i></div>
 <footer><p class="r1">戰績：${w} 勝 ${l} 敗</p><p class="r2">勝率：${winRate({wins:w,losses:l})}</p><p class="r3">最高 ${b} 連勝／目前 <u>${s}</u> 連勝</p></footer></article>`}
-const myCard=()=>({...{av:SAVE.avatarId,nick:SAVE.nickname,rec:[SAVE.wins,SAVE.losses,SAVE.winStreak,SAVE.bestStreak]},no:CLOUD.user?CLOUD.user.uid.slice(-6):'訪客',coins:SAVE.coins});
+const myCard=()=>({...{av:SAVE.avatarId,nick:SAVE.nickname,rec:[SAVE.wins,SAVE.losses,SAVE.winStreak,SAVE.bestStreak],cls:SAVE.classId},no:CLOUD.user?CLOUD.user.uid.slice(-6):'訪客',coins:SAVE.coins});
 /* 名片彈窗和收藏庫共用：上面學生證，點頭像才展開 10 宮格 */
 function sidFresh(){document.querySelectorAll('.sidbox').forEach(e=>{const h=e.querySelector('.sidh'),A=e.querySelector('.avs');h.innerHTML=sidHTML(myCard(),true);h.querySelector('.sidp').setAttribute('aria-expanded',!A.hidden)})}
 function sidOpen(e,on){const A=e.querySelector('.avs');A.hidden=!on;if(on)avGrid(A,SAVE.avatarId);e.querySelector('.sidp').setAttribute('aria-expanded',on)}
@@ -234,7 +234,7 @@ function vsOff(go){VS.t=0;$('#vs').hidden=true;if(go&&G.rd<0)banner(MAP.name,`�
 const PK={skip:'',on:0,raf:0};
 const dailyDue=()=>(CLOUD.local||!!CLOUD.user)&&SAVE.lastLoginDate<twDate();
 function dailyCheck(){
- if(!dailyDue()||PK.skip===twDate()||net()||NET.state!=='off'||/^#PEN/i.test(location.hash)||$('#menu').hidden||!$('#pack').hidden||!$('#gacha').hidden||!$('#col').hidden)return;packShow()}
+ if(!dailyDue()||PK.skip===twDate()||net()||NET.state!=='off'||/^#PEN/i.test(location.hash)||$('#menu').hidden||!$('#pack').hidden||!$('#gacha').hidden||!$('#col').hidden||!$('#cls').hidden)return;packShow()}
 function packShow(){
  const e=$('#pack');PK.on=0;e.className='';e.hidden=false;$('#pkday').textContent=`連續登入第 ${dailyStreak()} 天`;$('#pkcard').innerHTML='';$('#bag').disabled=false;$('#bag').focus({preventScroll:true})}
 const dailyStreak=()=>SAVE.lastLoginDate===twDate(1)?SAVE.loginStreak+1:1;
@@ -252,7 +252,7 @@ function packOpen(){
  $('#pkcard').innerHTML=`<div class="pkf" data-t="${T[3]}"><b>${T[0]}</b><img alt="" src="${symImg(symOf(o))}"><strong>${T[1]}</strong><p>${T[2]}</p><button class="gbtn" id="pkok">收下</button></div><div class="pkb" aria-hidden="true"><span>福利社</span></div>`;
  e.classList.add('tear');for(let i=0;i<4;i++)snd.burst(900+i*300,1.200,.07,.3,i*.11);
  setTimeout(()=>{if(e.hidden)return;e.classList.remove('tear');e.classList.add('open');snd.openPack();confetti();setTimeout(()=>{const b=$('#pkok');if(b)b.focus({preventScroll:true})},calm?50:750)},calm?80:500)}
-function packClose(){PK.skip=twDate();cancelAnimationFrame(PK.raf);$('#pack').hidden=true;if(!$('#menu').hidden)pane();if(!$('#col').hidden)colShow()}
+function packClose(){PK.skip=twDate();cancelAnimationFrame(PK.raf);$('#pack').hidden=true;if(!$('#menu').hidden)pane();if(!$('#col').hidden)colShow();seasonTell()}
 /* 彩帶：從紙袋口往上噴，再慢慢飄下來 */
 function confetti(){
  if(calm)return;const v=$('#pkfx'),d=Math.min(devicePixelRatio||1,2),W=v.clientWidth,H=v.clientHeight,c=v.getContext('2d'),K=['#e9ae2c','#b8352a','#2f7f9e','#4b3a78','#f6ebcd'];v.width=W*d;v.height=H*d;
@@ -295,6 +295,46 @@ $('#col').addEventListener('click',e=>{if(e.target.id==='col')return closeCol();
 function colJump(p,sel){G.live=false;save();UI.who=0;UI.fxv=null;UI.pane=p;closeCol(false);$('#resume').hidden=true;$('#pane').scrollTop=0;const e=sel&&$('#pane '+sel);if(e){e.scrollIntoView({block:'center'});e.focus({preventScroll:true})}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#col').hidden&&$('#pack').hidden)closeCol()});
 /* ═════════【收藏庫】結束 ═════════ */
+/* ═════════【段位】賽季：跨月就結算上一季 ═════════ */
+let seasonNote='';
+/* 換月了：照上一季的勝場發零用錢、勝場歸零。回傳 true 代表存檔有變；裝置時間往回調不算 */
+function seasonCheck(){
+ const m=twMonth(),o=SAVE.seasonId;if(o>=m)return false;
+ if(o){const T=rankOf(SAVE.seasonWins);if(T.pay){cash(T.pay);seasonNote=`${+o.slice(5)} 月賽季結算：${T.name}，獲得零用錢 +$${T.pay}`}}
+ SAVE.seasonId=m;SAVE.seasonWins=0;return true}
+/* 補給包開著就等它收起來再說 */
+function seasonTell(){if(!seasonNote||!$('#pack').hidden)return;snd.coin();toast(seasonNote,5000);seasonNote='';walletShow()}
+
+/* ═════════【班級】開始：三年二班 vs. 三年五班 ═════════ */
+const CLS={pick:'',say:''};
+/* 第一名；0 勝或同分就沒有模範班 */
+function classTop(){const n=c=>CLOUD.classes[c.id]||0,L=[...CLASSES].sort((a,b)=>n(b)-n(a));return n(L[0])>n(L[1])?L[0].id:null}
+function openCls(){
+ CLS.pick='';CLS.say=CLOUD.user?'讀取中…':'';$('#cls').hidden=false;clsShow();$('#clsx').focus({preventScroll:true});
+ classWatch(()=>{CLS.say='';clsBars();sidFresh()},()=>{CLS.say='現在讀不到班級排行，請稍後再試';clsBars()})}
+function closeCls(){$('#cls').hidden=true;classWatch(null);$('#clsb').focus({preventScroll:true})}
+function clsShow(){
+ const me=classOf(SAVE.classId),p=classOf(CLS.pick);
+ $('#clsm').innerHTML=CLOUD.local?'<p>這個版本沒有連到雲端。請到遊戲網站登入帳號，就能加入班級。</p>':
+  (me?`<p class="cmy">你是 <b>${me.name}</b> 的學生。每贏一場，就幫班上加 1 勝。</p>`:
+   p?`<p class="cmy">確定加入 <b>${p.name}</b> 嗎？加入後就不能換班。</p><div class="cok"><button class="gbtn" data-cj="yes">確定加入</button><button class="nback" data-cj="no">再想想</button></div>`:
+   `<p class="cmy">選一個班級加入。加入後就不能換班。</p><div class="cpk">${CLASSES.map(c=>`<button class="gbtn" data-cp="${c.id}">${c.name}</button>`).join('')}</div>`)+
+  `<h3>班級總勝場</h3><div class="crk" role="list">${CLASSES.map(c=>`<div role="listitem" data-c="${c.id}" class="${c.id===SAVE.classId?'me':''}"><em></em><b>${c.name}</b><div><i></i></div><span></span></div>`).join('')}</div><p id="clsay" role="status"></p><p class="cse">本月你贏了 ${SAVE.seasonWins} 場，月底以「${rankOf(SAVE.seasonWins).name}」結算可領 $${rankOf(SAVE.seasonWins).pay}</p>`;
+ clsBars()}
+/* 排行條：只改寬度和順序，名次變動時會滑過去 */
+function clsBars(){
+ const n=c=>CLOUD.classes[c.id]||0,mx=Math.max(1,...CLASSES.map(n)),top=classTop();
+ document.querySelectorAll('.crk>div').forEach(e=>{const c=classOf(e.dataset.c),r=CLASSES.filter(q=>n(q)>n(c)).length+1;e.style.order=r;e.querySelector('em').textContent=r;e.querySelector('i').style.width=n(c)/mx*100+'%';e.querySelector('span').innerHTML=(c.id===top?ico('cup'):'')+n(c)+' 勝'});
+ if($('#clsay'))$('#clsay').textContent=CLS.say}
+$('#clsb').onclick=()=>{snd.init();snd.tick(.3);openCls()};
+$('#cls').addEventListener('click',e=>{if(e.target.id==='cls')return closeCls();const t=e.target.closest('button');if(!t)return;const d=t.dataset;snd.init();snd.tick(.3);
+ if(t.id==='clsx')return closeCls();
+ if(d.cp)CLS.pick=d.cp;
+ else if(d.cj==='no')CLS.pick='';
+ else if(d.cj==='yes'&&!SAVE.classId&&classOf(CLS.pick)){SAVE.classId=CLS.pick;CLS.pick='';writeSave();flushCloud();snd.coin();toast(`加入${classOf(SAVE.classId).name}了！`);sidFresh()}
+ clsShow();const f=$('#clsm button')||$('#clsx');f.focus({preventScroll:true})});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cls').hidden)closeCls()});
+/* ═════════【班級】結束 ═════════ */
 /* 登出：先把進度存完；真的存不上去才問 */
 $('#mout').onclick=async()=>{const b=$('#mout');if(net()){NET.leave();OL.exit()}b.disabled=true;b.textContent='存檔中';let ok=true;try{ok=await logout(b.dataset.sure==='1')}catch(e){ok=false}b.disabled=false;
  if(ok){b.textContent='登出';delete b.dataset.sure}else{b.dataset.sure='1';b.textContent='仍要登出';toast('還有進度沒存上雲端，現在登出會不見');setTimeout(()=>{b.textContent='登出';delete b.dataset.sure},6000)}};
@@ -303,17 +343,17 @@ let gateAv='captain',gateUp=false;
 const gateTab=up=>{gateUp=up;$('#gate').dataset.v=up?'up':'in';$('#gtin').setAttribute('aria-pressed',!up);$('#gtup').setAttribute('aria-pressed',up);$('#gpw').autocomplete=up?'new-password':'current-password';$('#ggo').textContent=up?'註冊並開始':'登入';$('#gerr').textContent='';$('#gold').hidden=!(up&&oldProgress())};
 const gateBusy=t=>{$('#gform').inert=!!t;$('#ggo').disabled=!!t;$('#gate .gtabs').inert=!!t;$('#gwait').textContent=t||''};
 function gateShow(e){
- drop(false);G.live=false;G.paused=true;$('#avbox').hidden=true;$('#gacha').hidden=true;$('#col').hidden=$('#pack').hidden=true;$('#gate').hidden=false;$('#hud').inert=$('#stage').inert=true;gateBusy('');if(!$('#gavs').firstChild)avGrid($('#gavs'),gateAv);
+ drop(false);G.live=false;G.paused=true;$('#avbox').hidden=true;$('#gacha').hidden=true;$('#col').hidden=$('#pack').hidden=true;$('#cls').hidden=true;classWatch(null);$('#gate').hidden=false;$('#hud').inert=$('#stage').inert=true;gateBusy('');if(!$('#gavs').firstChild)avGrid($('#gavs'),gateAv);
  $('#gerr').textContent=e?cloudSay(e):'';if(matchMedia('(hover:hover)').matches)$('#gmail').focus({preventScroll:true})}
 /* 換成剛登入（或雲端比較新）的那份存檔，畫面全部重來 */
 function applySave(){
- $('#col').hidden=$('#pack').hidden=$('#avbox').hidden=true;PK.skip='';
- if(net()||NET.state!=='off'){NET.leave();if(net())OL.exit()}loadGame(SAVE.game);G.live=false;UI.who=0;UI.fxv=null;UI.pane='pick';legal();G.view0?setView(G.view0):setView(VIEW0);Object.assign(VW,VT);
- snd.setMute(snd.mute);$('#mute').setAttribute('aria-pressed',snd.mute);$('#rules').checked=G.rules;$('#vhint').hidden=!!G.hint;openMenu();hud()}
+ $('#cls').hidden=true;$('#col').hidden=$('#pack').hidden=$('#avbox').hidden=true;PK.skip='';
+ if(net()||NET.state!=='off'){NET.leave();if(net())OL.exit()}loadGame(SAVE.game);G.live=false;UI.who=0;UI.fxv=null;UI.pane='pick';legal();if(seasonCheck())writeSave();/*【段位】*/G.view0?setView(G.view0):setView(VIEW0);Object.assign(VW,VT);
+ snd.setMute(snd.mute);$('#mute').setAttribute('aria-pressed',snd.mute);$('#rules').checked=G.rules;$('#vhint').hidden=!!G.hint;openMenu();hud();seasonTell()}
 CLOUD.on=(ev,x)=>{
  if(ev==='state')meCard();
  else if(ev==='gate'){if(net()||NET.state!=='off'){NET.leave();if(net())OL.exit()}gateShow(x)}
- else if(ev==='in'){$('#gate').hidden=true;$('#gpw').value='';$('#hud').inert=$('#stage').inert=false;gateBusy('');applySave();fromInvite()}
+ else if(ev==='in'){$('#gate').hidden=true;$('#gpw').value='';$('#hud').inert=$('#stage').inert=false;gateBusy('');applySave();classLoad().then(sidFresh);/*【班級】*/fromInvite()}
  else if(ev==='conflict'){applySave();toast('別的裝置有更新的進度，已經換成最新的')}};
 $('#gtin').onclick=()=>gateTab(false);$('#gtup').onclick=()=>gateTab(true);avBind($('#gavs'),id=>{gateAv=id});
 $('#gate').addEventListener('keydown',e=>e.stopPropagation());

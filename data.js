@@ -544,7 +544,18 @@ const cleanNick=s=>[...String(s===undefined||s===null?'':s).replace(/[\p{C}\s]+/
 
 /* ───────── 玩家存檔【雲端】：只在記憶體裡，由 cloud.js 同步到 Firestore 的 users/{uid} ───────── */
 const SAVE_KEY='lead_case_save_v1'; // 舊版留在瀏覽器裡的存檔，只在第一次註冊時讀來搬家
-const newSave=()=>({nickname:'同學',avatarId:'captain',wins:0,losses:0,winStreak:0,bestStreak:0, /*【學生證】勝、敗、目前連勝、最高連勝 */lastLoginDate:'',loginStreak:0,bestLogin:0, /*【補給包】上次領取日、連續登入、最長連續登入 */game:{}, /*【雲端】game：配裝、金幣、特效、音量和視角，由 game.js 讀寫 */coins:GACHA.start,unlockedBoxes:[...FREE_BOXES],pityCount:0,stickers:[],parts:{}}); // 【零件】parts：每款盒子 {own 買到第幾級, on 現在裝第幾級}
+/* ═════════【段位】【班級】【短語】開始 ═════════ */
+/* 段位看總勝場；pay 是季末獎勵，看「那一季」贏幾場算出來的段位 */
+const RANK_TIERS=[
+ {wins:0,id:'transfer',name:'轉學生',pay:0},{wins:5,id:'loner',name:'邊緣人',pay:30},{wins:15,id:'duty',name:'值日生',pay:80},
+ {wins:30,id:'monitor',name:'班長',pay:150},{wins:50,id:'prefect',name:'風紀股長',pay:150},{wins:80,id:'dean',name:'學務主任',pay:150}];
+const rankOf=w=>RANK_TIERS.filter(t=>w>=t.wins).pop()||RANK_TIERS[0];
+const twMonth=()=>twDate().slice(0,7); // 賽季＝台灣時間的月份，例如 2027-01
+const CLASSES=[{id:'301',name:'三年一班'},{id:'302',name:'三年二班'},{id:'303',name:'三年三班'},{id:'305',name:'三年五班'}];
+const classOf=id=>CLASSES.find(c=>c.id===id)||null;
+const EMOTES={teacher:'老師在後面！',stink:'這球有夠臭',book:'課本白買了',afterschool:'放學別走'};
+/* ═════════【段位】【班級】【短語】結束 ═════════ */
+const newSave=()=>({nickname:'同學',avatarId:'captain',wins:0,losses:0,winStreak:0,bestStreak:0, /*【學生證】勝、敗、目前連勝、最高連勝 */lastLoginDate:'',loginStreak:0,bestLogin:0, /*【補給包】上次領取日、連續登入、最長連續登入 */game:{}, /*【雲端】game：配裝、金幣、特效、音量和視角，由 game.js 讀寫 */coins:GACHA.start,unlockedBoxes:[...FREE_BOXES],pityCount:0,stickers:[],parts:{},seasonId:twMonth(),seasonWins:0, /*【段位】賽季 */classId:null /*【班級】*/}); // 【零件】parts：每款盒子 {own 買到第幾級, on 現在裝第幾級}
 /* 讀檔：缺欄位、數字怪怪的、不認得的 ID 都會自動補正，不會讓遊戲打不開 */
 function readSave(s){
  const d=newSave();if(!s||typeof s!=='object')return d;
@@ -555,6 +566,7 @@ function readSave(s){
  const old=s.stats&&typeof s.stats==='object'?s.stats:{};d.wins=num(s.wins,0,999999,num(old.win,0,999999,0));d.losses=num(s.losses,0,999999,num(old.lose,0,999999,0));
  d.winStreak=num(s.winStreak,0,d.wins,0);d.bestStreak=Math.max(d.winStreak,num(s.bestStreak,0,d.wins,0));
  if(/^\d{4}-\d\d-\d\d$/.test(s.lastLoginDate))d.lastLoginDate=s.lastLoginDate;d.loginStreak=num(s.loginStreak,0,99999,0);d.bestLogin=Math.max(d.loginStreak,num(s.bestLogin,0,99999,0));
+ d.seasonId=/^\d{4}-\d\d$/.test(s.seasonId)?s.seasonId:'';d.seasonWins=num(s.seasonWins,0,999999,0);d.classId=classOf(s.classId)?s.classId:null; // 【段位】【班級】
  if(Array.isArray(s.unlockedBoxes))d.unlockedBoxes=LEAD_BOX_TYPES.map(K=>K.id).filter(k=>FREE_BOXES.includes(k)||s.unlockedBoxes.includes(k));
  if(Array.isArray(s.stickers))d.stickers=GACHA_POOL[2].stickers.filter(k=>s.stickers.includes(k));
  if(s.parts&&typeof s.parts==='object')for(const K of LEAD_BOX_TYPES){const q=s.parts[K.id];if(!q||!Array.isArray(q.own))continue;const own=PARTS.map((_,i)=>num(q.own[i],0,2,0));d.parts[K.id]={own,on:own.map((v,i)=>Math.min(v,num(q.on&&q.on[i],0,2,0)))}} // 【零件】

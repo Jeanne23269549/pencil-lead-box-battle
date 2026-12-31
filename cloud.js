@@ -76,7 +76,22 @@ async function enterAccount(u,seed){
  if(snap.exists())d=snap.data();
  else{d={...readSave(seed||{}),rev:1,by:CLOUD.by};await inTime(F.setDoc(ref,{...JSON.parse(JSON.stringify(d)),updatedAt:F.serverTimestamp()}),15000)}
  clearTimeout(CLOUD.timer);takeSave(d);Object.assign(CLOUD,{user:u,rev:d.rev|0,last:JSON.stringify(packSave()),again:false,timer:0,tries:0,state:'ok'});CLOUD.on('in')}
-function leaveAccount(){clearTimeout(CLOUD.timer);Object.assign(CLOUD,{user:null,rev:0,last:'',again:false,timer:0,job:null,state:'off'});takeSave({})}
+function leaveAccount(){clearTimeout(CLOUD.timer);Object.assign(CLOUD,{user:null,rev:0,last:'',again:false,timer:0,job:null,state:'off',classes:{}});classWatch(null);takeSave({})}
+
+/* ═════════【班級】開始：classes/{班級} 只有一個欄位 totalWins ═════════ */
+CLOUD.classes={};let classStop=null;
+const classTake=s=>{const o={};s.forEach(d=>{if(classOf(d.id))o[d.id]=Math.max(0,d.data().totalWins|0)});CLOUD.classes=o};
+/* 登入時讀一次，學生證才知道誰是模範班 */
+async function classLoad(){if(!CLOUD.user)return;try{classTake(await CLOUD.fb.getDocs(CLOUD.fb.collection(CLOUD.db,'classes')))}catch(e){}}
+/* 面板開著才即時更新；f 傳 null 就停止 */
+function classWatch(f,bad){
+ if(classStop){classStop();classStop=null}if(!f||!CLOUD.user)return;
+ classStop=CLOUD.fb.onSnapshot(CLOUD.fb.collection(CLOUD.db,'classes'),s=>{classTake(s);f()},e=>{classStop=null;bad(e)})}
+/* 贏一場幫班上加 1 */
+function classWin(){
+ const id=SAVE.classId;if(!CLOUD.user||!id)return;CLOUD.classes[id]=(CLOUD.classes[id]||0)+1;
+ CLOUD.fb.setDoc(CLOUD.fb.doc(CLOUD.db,'classes',id),{totalWins:CLOUD.fb.increment(1)},{merge:true}).catch(e=>console.warn('班級加分失敗：',e&&e.code))}
+/* ═════════【班級】結束 ═════════ */
 
 async function register(email,password,nickname,avatarId){
  needSDK();const nick=cleanNick(nickname);if(!nick)throw cloudErr('nickname');if(String(password).length<6)throw cloudErr('weak-password');email=String(email).trim();

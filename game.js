@@ -1633,7 +1633,7 @@ const plateImg=[]; // 【手繪】名牌底
 const plate=i=>G.mode==='team'?SEAT[i]+' '+['你','電腦','隊友','電腦'][i]:net()?`P${i+1} ${nameOf(i)}`:nameOf(i), sideName=t=>teams()?SIDES[t]:nameOf(t); // 盒子上方的名牌、整隊的稱呼 // 【線上】
 /*【頭像】血條旁的頭像和暱稱：自己用帳號的，線上用對方傳來的，電腦每場換一個 */
 let botFace=Date.now()%10;
-const cardOf=i=>net()&&isFar(i)?OL.card[i]||{av:'captain',nick:'對手'}:net()||!i?{av:SAVE.avatarId,nick:SAVE.nickname,rec:[SAVE.wins,SAVE.losses,SAVE.winStreak,SAVE.bestStreak]}:G.mode==='ai'?{av:AVATARS[botFace].id,nick:'電腦'}:{av:'captain',nick:'P2'};
+const cardOf=i=>net()&&isFar(i)?OL.card[i]||{av:'captain',nick:'對手'}:net()||!i?{av:SAVE.avatarId,nick:SAVE.nickname,rec:[SAVE.wins,SAVE.losses,SAVE.winStreak,SAVE.bestStreak],cls:SAVE.classId}:G.mode==='ai'?{av:AVATARS[botFace].id,nick:'電腦'}:{av:'captain',nick:'P2'};
 const say=(i,t)=>nameOf(i)+(nameOf(i)==='你'||net()?'':' ')+t; // 【線上】
 let aim=null,ai=null,bt=0;
 const SPR=new Set("%0123456789:P一三下二五人備公再出利到勝北合喀四回國圖場墜夜大始室家實對小局市師平戰手打拿掉摺敗教散方書木架汰決淘準然獲班疊的盒第筆繼續美習老腦自芯落術補課贏輪這鏘長開阿雙電飛餐館驗！～"),tagged=(e,t)=>e.classList.toggle('tg',[...t].some(c=>c!==' '&&!SPR.has(c)));
@@ -1764,7 +1764,7 @@ const live={
  out(b){b.dead='fall';b.deadT=0;const q=nearest(b.x,b.y,0),d=Math.hypot(b.x-q.x,b.y-q.y)||1,nx=(b.x-q.x)/d,ny=(b.y-q.y)/d,pit=inPit(b.x,b.y)||!!MAP.pits&&look(DOUT,b.x,b.y)>20,sp=Math.hypot(b.vx,b.vy)||1,k=pit?.025:Math.max(sp,170)/sp*.6;b.vx=b.vx*k+nx*(pit?8:90);b.vy=b.vy*k+ny*(pit?8:90);b.w=b.w*.5+rnd(-3,3);b.pit=pit;b.ox=nx;b.oy=ny;closeUp(b);
   {const o=models[b.who][0];b.z=Math.min(0,o.position.y);b.q=o.quaternion.clone()}b.vz=b.tip?20:70;b.kick=0;if(!allies(b,G.b[G.turn])&&G.st)G.st.win=1;b.ax=V3(ny,0,-nx).normalize();if(!b.ax.lengthSq())b.ax.set(1,0,0);b.tw=pit?3.2:7;snd.fall();snd.scatter(.05);spill(b,-nx*380,-ny*380,56);shake=Math.max(shake,12);if(teams())hud()}};
 /*【學生證】整場打完記一次勝敗 */
-function record(win){if(win){SAVE.wins++;SAVE.winStreak++;SAVE.bestStreak=Math.max(SAVE.bestStreak,SAVE.winStreak)}else{SAVE.losses++;SAVE.winStreak=0}}
+function record(win){seasonCheck();/*【段位】跨月先結算*/if(win){SAVE.wins++;SAVE.seasonWins++;classWin();/*【班級】*/SAVE.winStreak++;SAVE.bestStreak=Math.max(SAVE.bestStreak,SAVE.winStreak)}else{SAVE.losses++;SAVE.winStreak=0}}
 function endRound(){
  skillHud();
  const d=[wiped(0),wiped(1)];
@@ -2039,7 +2039,7 @@ cv.addEventListener('pointerup',viewUp);cv.addEventListener('pointercancel',view
 cv.addEventListener('wheel',e=>{e.preventDefault();if(ptr!==null||G.paused||e.ctrlKey&&0)return;const r=cv.getBoundingClientRect(),d=e.deltaMode===1?e.deltaY*18:e.deltaY;zoomView(Math.exp(clamp(d,-160,160)*.0016),e.clientX-r.left,e.clientY-r.top);clearTimeout(VG.w);VG.w=setTimeout(save,400)},{passive:false});
 $('#vreset').onclick=resetView;
 function earn(n){G.coins=Math.min(99999,G.coins+n);save();snd.coin();return n}
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1900)}
+function toast(t,ms=1900){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms)}
 
 /* ═════════【線上對戰】開始 ═════════
  * 規則：房主說了算，平常只傳「誰做了什麼」，兩邊各自用同一套物理演出來。
@@ -2054,10 +2054,10 @@ const OL={k:0,n:0,seed:0,first:0,want:0,sentAt:0,q:[],ev:[],sync:new Map(),round
  dice(f){const o=RNG,s=seeded((this.seed^Math.imul(this.k+1,2654435761))>>>0);s();s();RNG=s;try{return f()}finally{RNG=o}},
 
  /* ── 選角 ── */
- pack(i){const b=G.build[i];return{type:'SELECT_BOX',boxId:LEAD_BOX_TYPES[b.k].id,stickers:b.st,parts:b.p,colors:[b.body,b.cap],name:b.name,fx:G.fx[i],avatarId:cardOf(i).av,nickname:cardOf(i).nick,record:cardOf(i).rec}},
+ pack(i){const b=G.build[i];return{type:'SELECT_BOX',boxId:LEAD_BOX_TYPES[b.k].id,stickers:b.st,parts:b.p,colors:[b.body,b.cap],name:b.name,fx:G.fx[i],avatarId:cardOf(i).av,nickname:cardOf(i).nick,record:cardOf(i).rec,classId:cardOf(i).cls||null}},
  unpack(m){const c=Array.isArray(m.colors)?m.colors:[];return fix({k:Math.max(0,boxIndex(m.boxId)),st:m.stickers,p:m.parts,body:c[0],cap:c[1],name:m.name})}, // 對方傳來的東西一律再檢查一次
  card:[null,null], // 【頭像】兩邊的頭像和暱稱
- put(i,m){if(i!==NET.me)this.card[i]={av:avatarOf(m.avatarId).id,nick:cleanNick(m.nickname)||'對手',rec:[0,1,2,3].map(j=>this.num(Array.isArray(m.record)?Math.floor(m.record[j]):0,0,999999))/*【學生證】勝、敗、連勝、最高*/};G.build[i]=this.unpack(m);G.fx[i]=FXS.some(f=>f.id===m.fx)?m.fx:'none'},
+ put(i,m){if(i!==NET.me)this.card[i]={av:avatarOf(m.avatarId).id,nick:cleanNick(m.nickname)||'對手',rec:[0,1,2,3].map(j=>this.num(Array.isArray(m.record)?Math.floor(m.record[j]):0,0,999999))/*【學生證】勝、敗、連勝、最高*/,cls:classOf(m.classId)?m.classId:null/*【班級】*/};G.build[i]=this.unpack(m);G.fx[i]=FXS.some(f=>f.id===m.fx)?m.fx:'none'},
  enter(){
   this.bak={mode:G.mode,build:G.build.map(clone2),map:G.map,rules:G.rules,fx:G.fx.slice()};const me=NET.me,b=clone2(G.build[0]),fx=G.fx[0];
   G.mode='net';G.live=false;G.build[me]=b;G.fx[me]=fx;G.build[1-me]=blank(boxIndex(FREE_BOXES[1-me]));G.fx[1-me]='none';this.card=[null,null];this.ready=[0,0];this.again=[0,0];this.got=0;this.q=[];this.ev=[];this.sync.clear();this.round=null;
@@ -2151,6 +2151,7 @@ const OL={k:0,n:0,seed:0,first:0,want:0,sentAt:0,q:[],ev:[],sync:new Map(),round
   else if(m.type==='LAUNCH'||m.type==='SKILL'||m.type==='TIMEOUT'){if(Number.isInteger(m.k)&&this.q.length<40){m.at=performance.now();this.q.push(m)}}
   else if(m.type==='AFTERTOUCH'){if(Number.isInteger(m.k)&&Number.isInteger(m.n)&&this.ev.length<600&&m.k>=this.k)this.ev.push({k:m.k,n:m.n,dir:this.num(m.dir,-1,1)})}
   else if(m.type==='SYNC_STATE'){if(!NET.host&&Number.isInteger(m.k)){this.sync.set(m.k,m);if(this.sync.size>9)this.sync.delete(this.sync.keys().next().value)}}
+  else if(m.type==='EMOTE')emoteGot(far,m.id); // 【短語】
   else if(m.type==='REMATCH'){this.again[far]=1;this.askShow();if(NET.host&&this.again[NET.me])this.go()}},
  /* 畫面下方的小提示：對方切走了、還在等同步 */
  idle(dt){const w=G.phase==='hold'||G.phase==='event'&&EV.end&&!NET.host||G.phase==='move'&&!NET.host&&G.t>1&&G.b.every(b=>still(b)||b.dead);this.stuck=w?(this.stuck||0)+dt:0;netTip(NET.away?'對手暫時離開畫面，等他回來…':this.stuck>1.2?'等待對手同步…':'')}
@@ -2182,4 +2183,18 @@ function fromInvite(){
  const m=/^#PEN-?([0-9A-Z]{4})$/i.exec(location.hash);if(!CLOUD.local&&!CLOUD.user)return;/*【雲端】先登入，登入後會再叫一次*/if(!m||!NET.canInvite()||net()&&G.live)return;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
  if(net())return;$('#nin').value=m[1].toUpperCase();NET.join(m[1],1);if(NET.state==='joining')netWin('busy',`正在加入 ${NET.show()}…`)}
 addEventListener('hashchange',fromInvite);
+/* ═════════【短語】開始：場邊嘴砲 ═════════ */
+$('#emol').innerHTML=Object.entries(EMOTES).map(([k,t])=>`<button data-e="${k}">${t}</button>`).join('');
+const EMO={got:0,t:[0,0]};
+const emoteMenu=on=>{$('#emol').hidden=!on;$('#emob').setAttribute('aria-expanded',on)};
+/* i：0 藍方（左邊血條）、1 紅方（右邊血條）；停 2.2 秒再淡出 */
+function emoteShow(i,id){
+ const e=$('#say'+i);clearTimeout(EMO.t[i]);e.hidden=true;e.textContent=EMOTES[id];void e.offsetWidth;e.hidden=false;snd.stamp();EMO.t[i]=setTimeout(()=>e.hidden=true,2500)}
+/* 對方傳來的：不認得的不理；太密也不理，避免被改過的程式洗版 */
+function emoteGot(i,id){const n=Date.now();if(typeof id!=='string'||!Object.hasOwn(EMOTES,id)||!G.live||n-EMO.got<NET_CFG.emote*.6)return;EMO.got=n;emoteShow(i,id)}
+$('#emob').onclick=()=>{snd.init();snd.tick(.3);emoteMenu($('#emol').hidden);$('#emob').blur()};
+$('#emol').addEventListener('click',e=>{const id=e.target.dataset.e;if(!id)return;snd.init();e.target.blur();emoteMenu(false);if(!net()||!NET.emote(id))return;emoteShow(NET.me,id);
+ const b=$('#emob');b.disabled=true;setTimeout(()=>b.disabled=false,NET_CFG.emote)});
+cv.addEventListener('pointerdown',()=>emoteMenu(false));
+/* ═════════【短語】結束 ═════════ */
 /* ═════════【線上對戰】結束 ═════════ */
