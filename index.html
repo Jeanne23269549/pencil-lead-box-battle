@@ -2,21 +2,21 @@
 <html lang="zh-Hant-TW" class="avok">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>筆芯盒大戰 3D</title>
 <meta name="claude:search" content="筆芯盒大戰 3D (Pencil Lead Box Battle 3D) is a hand-painted 3D browser game, with brush strokes and ink lines, about flicking mechanical-pencil lead cases across desks from Taiwanese school life. A player picks one of 20 modelled cases, modifies it, then drags back and releases to shoot; losers tumble off the desk to the classroom floor. Nineteen desks with their own rooms, some made of several tables with gaps. Best of three against the computer, on one screen, in 2v2 teams, or online with a friend by room code; similar to desk finger-flick or carrom games.">
 <!-- 【加速】登入畫面要用的先抓；其他的等畫面出來再抓 -->
-<link rel="preload" href="lib/plb-hard.woff2?v=1d6870fb" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="lib/plb-black.woff2?v=1439c7a2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-hard.woff2?v=5504f851" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-black.woff2?v=4e49b64a" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-desk.woff2?v=1c81f017" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/f-desk.webp?v=a4e49761" as="image">
 <link rel="preload" href="img/f-paper.webp?v=2dcb6db4" as="image">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link rel="stylesheet" href="lib/fonts.css?v=485494b4">
+<link rel="stylesheet" href="lib/fonts.css?v=8856acec">
 <link rel="stylesheet" href="style.css?v=28c77445">
-<link rel="stylesheet" href="paint.css?v=bed7589b">
+<link rel="stylesheet" href="paint.css?v=bb36ee00">
 <link rel="stylesheet" href="paint-img.css?v=1067cacc">
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -41,6 +41,7 @@
  <div id="banner" role="status"></div>
  <div id="timer" aria-hidden="true" hidden><b><i class="ic" data-i="timer"></i>10.0<em>s</em></b><span><i></i></span></div>
  <div id="rule" hidden></div>
+ <div id="chalk" hidden aria-hidden="true"></div><div id="evb" role="status" hidden><div><b></b><small></small></div></div>
  <div id="swap" role="status" hidden><i></i><i></i><div><b></b><strong></strong><p></p><small></small></div></div> <!-- 【換桌】 -->
 <div id="late" role="status" hidden>超時！跳過回合</div>
  <div id="board" hidden><span>今日課堂規則</span><b><i class="ic" data-i="book"></i><strong></strong></b><p role="status"></p><small></small></div>
@@ -53,7 +54,7 @@
  <div id="replay" hidden aria-hidden="true"><b><i></i>REPLAY</b><small>點一下跳過</small></div>
  <section class="veil" id="menu" aria-label="開始選單"><div class="sheet">
   <div class="head"><h1 id="title" aria-label="筆芯盒大戰"><span aria-hidden="true">筆</span><span aria-hidden="true">芯</span><span aria-hidden="true">盒</span><span aria-hidden="true">大</span><span aria-hidden="true">戰</span></h1>
-  <!-- 【收藏庫】拉霸機和收藏庫疊在一起 --><div class="hub"><button id="slot"><b><i class="ic" data-i="slot"></i>福利社</b></button><button id="colb"><b><i class="ic" data-i="bag"></i><em>我的</em>收藏庫</b><u class="co">9/70</u></button><button id="stgb"><b><i class="ic" data-i="cup"></i><em>電腦</em>關卡</b></button><button class="frb" id="frb1"><b><i class="ic" data-i="friend"></i>好友</b><u hidden></u></button><button id="clsb"><b><i class="ic" data-i="school"></i><em>我的</em>班級</b></button></div><!-- 【雲端】【頭像】個人名片 --><div id="me"><button id="mav" aria-label="打開學生證"></button><div><b></b><span class="mo"><u class="wa" aria-label="零用錢">$50</u><div id="purse" aria-label="金幣"><i class="coin"></i><span>0</span></div></span><em id="msync" role="status"></em></div><button id="mout">登出</button><button class="frb" id="frb2"><i class="ic" data-i="friend"></i>好友<u hidden></u></button></div><div class="mode" role="group" aria-label="對戰模式"><button data-m="ai" aria-label="1v1 單人對戰 AI"><b>1v1</b>單人<em>對電腦</em></button><button data-m="duo" aria-label="1v1 本地雙人"><b>1v1</b>雙人<em>輪流</em></button><button data-m="team" aria-label="2v2 雙打：我和 AI 隊友對兩個 AI"><b>2v2</b>雙打<em>配電腦</em></button><button data-m="quad" aria-label="2v2 本地多人：藍隊 P1、P2 對紅隊 P3、P4"><b>2v2</b>多人<em>四人</em></button><button id="online" aria-label="線上好友對戰"><span><i class="ic" data-i="globe"></i>線上</span><span>好友對戰</span></button></div>
+  <!-- 【收藏庫】拉霸機和收藏庫疊在一起 --><div class="hub"><button id="slot"><b><i class="ic" data-i="slot"></i>福利社</b></button><button id="colb"><b><i class="ic" data-i="bag"></i><em>我的</em>收藏庫</b><u class="co">9/70</u></button><button id="stgb"><b><i class="ic" data-i="cup"></i><em>電腦</em>關卡</b></button><button id="wantb"><b><i class="ic" data-i="flame"></i>通緝榜</b></button><button class="frb" id="frb1"><b><i class="ic" data-i="friend"></i>好友</b><u hidden></u></button><button id="clsb"><b><i class="ic" data-i="school"></i><em>我的</em>班級</b></button></div><!-- 【雲端】【頭像】個人名片 --><div id="me"><button id="mav" aria-label="打開學生證"></button><div><b></b><span class="mo"><u class="wa" aria-label="零用錢">$50</u><div id="purse" aria-label="金幣"><i class="coin"></i><span>0</span></div></span><em id="msync" role="status"></em></div><button id="mout">登出</button><button class="frb" id="frb2"><i class="ic" data-i="friend"></i>好友<u hidden></u></button></div><div class="mode" role="group" aria-label="對戰模式"><button data-m="ai" aria-label="1v1 單人對戰 AI"><b>1v1</b>單人<em>對電腦</em></button><button data-m="duo" aria-label="1v1 本地雙人"><b>1v1</b>雙人<em>輪流</em></button><button data-m="team" aria-label="2v2 雙打：我和 AI 隊友對兩個 AI"><b>2v2</b>雙打<em>配電腦</em></button><button data-m="quad" aria-label="2v2 本地多人：藍隊 P1、P2 對紅隊 P3、P4"><b>2v2</b>多人<em>四人</em></button><button id="online" aria-label="線上好友對戰"><span><i class="ic" data-i="globe"></i>線上</span><span>好友對戰</span></button></div>
   <!-- 【線上對戰】選角時的房間資訊 --><div id="lobby"><b>PEN-0000</b><span></span><em role="status"></em><button>離開房間</button></div></div>
   <div class="work">
    <div class="who"><button data-i="0"><span>P1</span><canvas></canvas></button><button data-i="1"><span>P2</span><canvas></canvas></button><button data-i="2" hidden><span>2</span><canvas></canvas></button><button data-i="3" hidden><span>4</span><canvas></canvas></button></div>
@@ -63,7 +64,11 @@
   </div>
   <div class="go"><p class="how">在筆芯盒上按住，往反方向拖曳再放開。抓中心走直線，抓邊角會甩尾。撞下桌或撞到散架就贏。</p><label class="rules"><input type="checkbox" id="rules" checked><span>啟用隨機課堂規則</span></label><button id="resume" hidden>繼續本局</button><button class="main" id="start">開打！</button></div>
  </div></section>
- <section class="veil" id="over" aria-label="比賽結果" hidden><div class="sheet"><div class="mast" aria-hidden="true">筆芯盒大戰</div><canvas id="hero"></canvas><h2></h2><p></p><div class="go"><button class="main" id="again">再戰一場</button><button id="mid" hidden></button><button id="tomenu">換盒養成</button></div></div></section>
+ <section class="veil" id="over" aria-label="比賽結果" hidden><div class="sheet"><div class="mast" aria-hidden="true">筆芯盒大戰</div><canvas id="hero"></canvas><h2></h2><p></p><div class="go"><button class="main" id="again">再戰一場</button><button id="mid" hidden></button><button id="tomenu">換盒養成</button><button id="snapb">拍下這記神球</button></div></div></section>
+ <!-- 【戰報圖】 -->
+ <section id="shot" role="dialog" aria-modal="true" aria-label="漫畫戰報圖" hidden><div class="shb"><button id="shx" aria-label="關閉">✕</button><img id="shimg" alt="這一場的漫畫戰報圖"><p>長按圖片也能存到相簿</p><div><a id="shdl" class="gbtn" download="pencil-lead-battle.png">下載圖片</a><button id="shshare" class="gbtn b" hidden>分享</button></div></div></section>
+ <!-- 【手機】橫放提示 -->
+ <section id="turnp" role="dialog" aria-modal="true" aria-label="建議橫著玩" hidden><div><svg viewBox="0 0 120 120" aria-hidden="true"><g class="ph"><rect x="38" y="16" width="44" height="88" rx="4" fill="#fff6de" stroke="#111" stroke-width="7"/><rect x="45" y="27" width="30" height="62" fill="#19d3f0" stroke="#111" stroke-width="4"/></g></svg><h2>橫過來，桌子更大！</h2><p id="tpsay">直著也能玩，橫放比較好瞄準</p><button class="gbtn" id="tpfull">全螢幕橫放</button><button class="gbtn b" id="tpgo">直接開打</button></div></section>
  <!-- 技能預覽 -->
  <section id="demo" role="dialog" aria-label="技能預覽" hidden><div id="dcov"></div>
   <div class="dtop"><button id="dprev" aria-label="上一款">◀</button><div><small id="dbox"></small><h2 id="dname"></h2><span id="dtag"></span><p id="dsay"></p></div><button id="dnext" aria-label="下一款">▶</button></div><button id="dx" aria-label="關閉預覽">✕</button>
@@ -87,7 +92,7 @@
  <!-- 【線上對戰】結束 -->
  <section id="gacha" role="dialog" aria-modal="true" aria-label="福利社幸運拉霸機" hidden><div class="mach">
   <button id="gclose" aria-label="關閉">✕</button>
-  <div class="shops" role="group" aria-label="福利社"><button data-shop="slot" aria-pressed="true">幸運拉霸機</button><button data-shop="poke" aria-pressed="false">戳戳樂</button></div>
+  <div class="shops" role="group" aria-label="福利社"><button data-shop="slot" aria-pressed="true">幸運拉霸機</button><button data-shop="poke" aria-pressed="false">戳戳樂</button><button data-shop="deal" aria-pressed="false">每日特價</button></div>
   <div class="gtop"><span><i class="ic" data-i="money"></i>零用錢：<b id="gwal">$500</b></span><span>收藏進度：<b id="gcol">1/30</b></span></div>
   <div class="gmid"><div class="bulbs"><div class="reels" aria-hidden="true"><div class="reel"><div></div></div><div class="reel"><div></div></div><div class="reel"><div></div></div></div></div>
    <button id="glever" aria-label="拉下拉桿，單抽 10 元"><span class="arm"><i></i></span><span class="base"></span></button></div>
@@ -99,10 +104,22 @@
  <!-- 【戳戳樂】雜貨店紙格抽獎 -->
  <section id="poke" role="dialog" aria-modal="true" aria-label="雜貨店戳戳樂" hidden><div class="pbx">
   <button id="pkx" aria-label="關閉">✕</button>
-  <div class="shops" role="group" aria-label="福利社"><button data-shop="slot" aria-pressed="false">幸運拉霸機</button><button data-shop="poke" aria-pressed="true">戳戳樂</button></div>
+  <div class="shops" role="group" aria-label="福利社"><button data-shop="slot" aria-pressed="false">幸運拉霸機</button><button data-shop="poke" aria-pressed="true">戳戳樂</button><button data-shop="deal" aria-pressed="false">每日特價</button></div>
   <div class="pkt"><span><i class="ic" data-i="money"></i><b id="pkw">$0</b></span><span><i class="ic" data-i="wrench"></i>零件 <b id="pkg">0</b></span><span>限定塗裝 <b id="pkf">0/3</b></span></div>
   <div id="pkb"></div><p id="pkl"></p><p id="pksay" role="status"></p><button id="pks" class="gbtn b">換新盤</button>
  </div><div id="pkbig" hidden></div></section>
+ <!-- 【特價】每日特價 -->
+ <section id="deal" role="dialog" aria-modal="true" aria-label="福利社每日特價" hidden><div class="pbx">
+  <button id="dlx" aria-label="關閉">✕</button>
+  <div class="shops" role="group" aria-label="福利社"><button data-shop="slot" aria-pressed="false">幸運拉霸機</button><button data-shop="poke" aria-pressed="false">戳戳樂</button><button data-shop="deal" aria-pressed="true">每日特價</button></div>
+  <div class="pkt"><span><i class="ic" data-i="money"></i><b id="dlw">$0</b></span><span><i class="ic" data-i="wrench"></i>零件 <b id="dlg">0</b></span></div>
+  <div id="dlb"></div><p id="dls" role="status"></p></div></section>
+ <!-- 【自由貼紙】 -->
+ <section id="sx" role="dialog" aria-modal="true" aria-label="自由貼紙" hidden><div class="sxb"><button id="sxx" aria-label="不存，直接關閉">✕</button><h2>自由貼紙</h2><p>按住貼紙就能拖。<b id="sxn"></b></p><canvas id="sxc" role="img" aria-label="筆芯盒頂面，拖動貼紙擺位置"></canvas>
+  <div class="sxt"><button data-sa="l">左轉</button><button data-sa="r">右轉</button><button data-sa="-">縮小</button><button data-sa="+">放大</button><button data-sa="top">移到最上</button><button data-sa="del">撕掉</button></div>
+  <div id="sxp" role="group" aria-label="我的貼紙"></div><div class="sxg"><button id="sxclr" class="gbtn b">全部撕掉</button><button id="sxok" class="gbtn">貼好了</button></div></div></section>
+ <!-- 【通緝榜】 -->
+ <section id="want" role="dialog" aria-modal="true" aria-label="全校通緝榜" hidden><div class="wbd"><button id="wantx" aria-label="關閉">✕</button><h2>全校通緝榜</h2><div id="wantm"></div></div></section>
  <!-- 【學生證】線上開打前的亮牌 -->
  <div id="vs" role="status" aria-label="對戰雙方的學生證" hidden><div class="vsc"></div><b aria-hidden="true">VS</b><div class="vsc"></div></div>
  <!-- 【班級】 -->
@@ -141,17 +158,18 @@
  <p id="gwait" class="dots" role="status">載入中…</p></div></section>
 <!-- 順序很重要：函式庫 → 數值 → 雲端 → 物理 → 聲音 → 連線 → 遊戲 -->
 <script src="lib/three.min.js?v=5cede9e0"></script>
-<script src="data.js?v=baa67854"></script>
-<script src="cloud.js?v=3ce003ce"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
+<script src="data.js?v=3bb35880"></script>
+<script src="cloud.js?v=a79f7064"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
 <script src="paint.js?v=31f458fe"></script><!-- 【手繪】 -->
-<script src="physics.js?v=85908d5a"></script>
-<script src="audio.js?v=71c8125e"></script>
-<script src="net.js?v=32c1043b"></script><!-- 【線上對戰】 -->
-<script src="game.js?v=28350f93"></script><!-- 對局流程 -->
-<script src="comic.js?v=622c57c0"></script><!-- 漫畫打擊特效：只畫畫面 -->
-<script src="events.js?v=f0f66134"></script><!-- 換手時的事件：巨手與大肥鴿 -->
-<script src="ui.js?v=1eb5dafc"></script><!-- 選單與彈窗：技能樹、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
-<script src="demo.js?v=6a94cd97"></script><!-- 技能預覽 -->
+<script src="physics.js?v=36664c38"></script>
+<script src="audio.js?v=391eae95"></script>
+<script src="net.js?v=46175f16"></script><!-- 【線上對戰】 -->
+<script src="game.js?v=16e71772"></script><!-- 對局流程 -->
+<script src="comic.js?v=7e84b93d"></script><!-- 漫畫打擊特效：只畫畫面 -->
+<script src="events.js?v=5b148d44"></script><!-- 換手時的事件：巨手與大肥鴿 -->
+<script src="ui.js?v=3e992c0d"></script><!-- 選單與彈窗：技能樹、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="report.js?v=3df2dbe2"></script><!-- 戰報圖、手機觸控 -->
+<script src="demo.js?v=f0ea283b"></script><!-- 技能預覽 -->
 <script src="main.js?v=c57c35b8"></script><!-- 最後載入：每格更新、開機 -->
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
