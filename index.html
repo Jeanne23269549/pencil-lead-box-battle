@@ -6,17 +6,17 @@
 <title>筆芯盒大戰 3D</title>
 <meta name="claude:search" content="筆芯盒大戰 3D (Pencil Lead Box Battle 3D) is a hand-painted 3D browser game, with brush strokes and ink lines, about flicking mechanical-pencil lead cases across desks from Taiwanese school life. A player picks one of 20 modelled cases, modifies it, then drags back and releases to shoot; losers tumble off the desk to the classroom floor. Nineteen desks with their own rooms, some made of several tables with gaps. Best of three against the computer, on one screen, in 2v2 teams, or online with a friend by room code; similar to desk finger-flick or carrom games.">
 <!-- 【加速】登入畫面要用的先抓；其他的等畫面出來再抓 -->
-<link rel="preload" href="lib/plb-hard.woff2?v=b0c7b6df" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="lib/plb-black.woff2?v=4fe65a6a" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-hard.woff2?v=5c95fc02" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-black.woff2?v=80d83ed9" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-desk.woff2?v=1c81f017" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/f-desk.webp?v=a4e49761" as="image">
 <link rel="preload" href="img/f-paper.webp?v=2dcb6db4" as="image">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link rel="stylesheet" href="lib/fonts.css?v=5a1bd179">
+<link rel="stylesheet" href="lib/fonts.css?v=69dde41b">
 <link rel="stylesheet" href="style.css?v=28c77445">
-<link rel="stylesheet" href="paint.css?v=4cb090d8">
+<link rel="stylesheet" href="paint.css?v=d078edef">
 <link rel="stylesheet" href="paint-img.css?v=1067cacc">
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -102,7 +102,7 @@
  <section id="cls" role="dialog" aria-modal="true" aria-label="我的班級" hidden><div class="nbox"><button id="clsx" aria-label="關閉">✕</button><h2><i class="ic" data-i="school"></i>我的班級</h2><div id="clsm"></div></div></section>
  <!-- 【好友】 -->
  <section id="frs" role="dialog" aria-modal="true" aria-label="好友" hidden><div class="nbox"><button id="frsx" aria-label="關閉">✕</button><h2><i class="ic" data-i="friend"></i>好友</h2><div id="frsm"></div></div></section>
- <div id="finv" role="alertdialog" aria-label="對戰邀請" hidden><i class="cav"></i><b></b><button class="gbtn" data-f="go">加入</button><button class="nback" data-f="no">先不要</button></div>
+ <div id="finv" role="alertdialog" aria-label="對戰邀請" hidden><button class="fgo" data-f="go"><i class="cav"></i><span><small>約戰通知</small><b></b><em>點一下，直接進房！</em></span></button><button class="fno2" data-f="no">先不要</button><i class="fbar" aria-hidden="true"></i></div>
  <!-- 【關卡】 -->
  <section id="stg" role="dialog" aria-modal="true" aria-label="電腦挑戰關卡" hidden><div class="nbox"><button id="stgx" aria-label="關閉">✕</button><h2><i class="ic" data-i="cup"></i>校園挑戰關卡</h2><div id="stgm"></div></div></section>
  <!-- 【班級】升班／降班橫幅 -->
@@ -143,7 +143,7 @@
 <script src="game.js?v=d23b5c24"></script><!-- 對局流程 -->
 <script src="comic.js?v=622c57c0"></script><!-- 漫畫打擊特效：只畫畫面 -->
 <script src="events.js?v=f0f66134"></script><!-- 換手時的事件：巨手與大肥鴿 -->
-<script src="ui.js?v=ce5de84a"></script><!-- 選單與彈窗：技能樹、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="ui.js?v=b83fee97"></script><!-- 選單與彈窗：技能樹、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
 <script src="demo.js?v=6a94cd97"></script><!-- 技能預覽 -->
 <script src="main.js?v=c57c35b8"></script><!-- 最後載入：每格更新、開機 -->
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
