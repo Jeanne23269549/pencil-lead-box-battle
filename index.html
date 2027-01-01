@@ -6,17 +6,17 @@
 <title>筆芯盒大戰 3D</title>
 <meta name="claude:search" content="筆芯盒大戰 3D (Pencil Lead Box Battle 3D) is a hand-painted 3D browser game, with brush strokes and ink lines, about flicking mechanical-pencil lead cases across desks from Taiwanese school life. A player picks one of 20 modelled cases, modifies it, then drags back and releases to shoot; losers tumble off the desk to the classroom floor. Nineteen desks with their own rooms, some made of several tables with gaps. Best of three against the computer, on one screen, in 2v2 teams, or online with a friend by room code; similar to desk finger-flick or carrom games.">
 <!-- 【加速】登入畫面要用的先抓；其他的等畫面出來再抓 -->
-<link rel="preload" href="lib/plb-hard.woff2?v=7d340e9c" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="lib/plb-black.woff2?v=9561ccc2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-hard.woff2?v=b59f880b" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-black.woff2?v=5553082c" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-desk.woff2?v=1c81f017" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/f-desk.webp?v=a4e49761" as="image">
 <link rel="preload" href="img/f-paper.webp?v=2dcb6db4" as="image">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link rel="stylesheet" href="lib/fonts.css?v=e82f243c">
+<link rel="stylesheet" href="lib/fonts.css?v=e46865e8">
 <link rel="stylesheet" href="style.css?v=28c77445">
-<link rel="stylesheet" href="paint.css?v=43db7269">
+<link rel="stylesheet" href="paint.css?v=72e76447">
 <link rel="stylesheet" href="paint-img.css?v=1067cacc">
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -64,6 +64,10 @@
   <div class="go"><p class="how">在筆芯盒上按住，往反方向拖曳再放開。抓中心走直線，抓邊角會甩尾。撞下桌或撞到散架就贏。</p><label class="rules"><input type="checkbox" id="rules" checked><span>啟用隨機課堂規則</span></label><button id="resume" hidden>繼續本局</button><button class="main" id="start">開打！</button></div>
  </div></section>
  <section class="veil" id="over" aria-label="比賽結果" hidden><div class="sheet"><div class="mast" aria-hidden="true">筆芯盒大戰</div><canvas id="hero"></canvas><h2></h2><p></p><div class="go"><button class="main" id="again">再戰一場</button><button id="mid" hidden></button><button id="tomenu">換盒改造</button></div></div></section>
+ <!-- 技能預覽 -->
+ <section id="demo" role="dialog" aria-label="技能預覽" hidden><div id="dcov"></div>
+  <div class="dtop"><button id="dprev" aria-label="上一款">◀</button><div><small id="dbox"></small><h2 id="dname"></h2><span id="dtag"></span><p id="dsay"></p></div><button id="dnext" aria-label="下一款">▶</button></div><button id="dx" aria-label="關閉預覽">✕</button>
+  <div class="dbot"><p id="dtip" role="status"></p><div><button class="gbtn b" id="dre">重播</button><button class="gbtn" id="dtry">自己試一手</button></div></div></section>
  <!-- 【短語】線上對戰時右下角的按鈕，和血條旁的對話框 -->
  <div id="emo"><div id="emol" role="group" aria-label="快捷短語" hidden></div><button id="emob" aria-label="快捷短語" aria-expanded="false"><i class="ic" data-i="chat"></i></button></div>
  <div class="say2" id="say0" role="status" hidden></div><div class="say2" id="say1" role="status" hidden></div>
@@ -136,11 +140,12 @@
 <script src="physics.js?v=8d9b491f"></script>
 <script src="audio.js?v=f36541de"></script>
 <script src="net.js?v=dc98b691"></script><!-- 【線上對戰】 -->
-<script src="game.js?v=aa51bdf1"></script><!-- 對局流程 -->
+<script src="game.js?v=a972b0c7"></script><!-- 對局流程 -->
 <script src="comic.js?v=790a1bfb"></script><!-- 漫畫打擊特效：只畫畫面 -->
 <script src="events.js?v=f0f66134"></script><!-- 換手時的事件：巨手與大肥鴿 -->
-<script src="ui.js?v=5c4bfc38"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
-<script src="main.js?v=9ae91bab"></script><!-- 最後載入：每格更新、開機 -->
+<script src="ui.js?v=87739405"></script><!-- 選單與彈窗：改造車庫、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="demo.js?v=ed3985f0"></script><!-- 技能預覽 -->
+<script src="main.js?v=c57c35b8"></script><!-- 最後載入：每格更新、開機 -->
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>
