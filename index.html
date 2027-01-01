@@ -7,17 +7,17 @@
 <title>筆芯盒大戰 3D</title>
 <meta name="claude:search" content="筆芯盒大戰 3D (Pencil Lead Box Battle 3D) is a hand-painted 3D browser game, with brush strokes and ink lines, about flicking mechanical-pencil lead cases across desks from Taiwanese school life. A player picks one of 20 modelled cases, modifies it, then drags back and releases to shoot; losers tumble off the desk to the classroom floor. Nineteen desks with their own rooms, some made of several tables with gaps. Best of three against the computer, on one screen, in 2v2 teams, or online with a friend by room code; similar to desk finger-flick or carrom games.">
 <!-- 【加速】登入畫面要用的先抓；其他的等畫面出來再抓 -->
-<link rel="preload" href="lib/plb-hard.woff2?v=a8bd565c" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="lib/plb-black.woff2?v=277b6927" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-hard.woff2?v=9ea339be" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-black.woff2?v=99714f19" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-desk.woff2?v=1c81f017" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/f-desk.webp?v=a4e49761" as="image">
 <link rel="preload" href="img/f-paper.webp?v=2dcb6db4" as="image">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link rel="stylesheet" href="lib/fonts.css?v=bcbb9ce9">
+<link rel="stylesheet" href="lib/fonts.css?v=5031dd13">
 <link rel="stylesheet" href="style.css?v=3fe6e5f7">
-<link rel="stylesheet" href="paint.css?v=ff27176f">
+<link rel="stylesheet" href="paint.css?v=4ea7766e">
 <link rel="stylesheet" href="paint-img.css?v=1067cacc">
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -27,7 +27,7 @@
 <header id="hud">
  <div class="pl" id="p1"><div class="face"><span></span><canvas></canvas></div><span class="hav" aria-hidden="true"></span><b>P1</b><span class="num">100</span><span class="win"><i></i><i></i></span><div class="hp"><i></i></div><div class="sp"><i></i><u></u></div></div>
  <div class="tm" id="t1"><div class="rws"><div class="rw" data-i="0" role="img"><b>1</b><canvas></canvas><div class="bars"><div class="hp"><i></i></div><div class="sp"><i></i><u></u></div></div><span class="num">100</span><em aria-hidden="true">KO</em></div><div class="rw" data-i="2" role="img"><b>2</b><canvas></canvas><div class="bars"><div class="hp"><i></i></div><div class="sp"><i></i><u></u></div></div><span class="num">100</span><em aria-hidden="true">KO</em></div></div><span class="win"><i></i><i></i></span></div>
- <div id="turn" aria-live="polite">準備開始<small>3 戰 2 勝</small></div>
+ <div id="turn" aria-live="polite">準備開始<small>3 盒車輪戰</small></div>
  <div class="pl" id="p2"><div class="face"><span></span><canvas></canvas></div><span class="hav" aria-hidden="true"></span><b>P2</b><span class="num">100</span><span class="win"><i></i><i></i></span><div class="hp"><i></i></div><div class="sp"><i></i><u></u></div></div>
  <div class="tm" id="t2"><div class="rws"><div class="rw" data-i="1" role="img"><b>3</b><canvas></canvas><div class="bars"><div class="hp"><i></i></div><div class="sp"><i></i><u></u></div></div><span class="num">100</span><em aria-hidden="true">KO</em></div><div class="rw" data-i="3" role="img"><b>4</b><canvas></canvas><div class="bars"><div class="hp"><i></i></div><div class="sp"><i></i><u></u></div></div><span class="num">100</span><em aria-hidden="true">KO</em></div></div><span class="win"><i></i><i></i></span></div>
  <div class="btns">
@@ -63,7 +63,7 @@
    <div id="bench"><canvas id="prev"></canvas><div id="gfin" hidden><b><i class="ic" data-i="crown"></i>Lv.30 滿覺醒</b></div><h2 id="bname"></h2><p id="bkind"></p><div id="stats"></div><p id="fxd"></p><div id="bskill"></div></div>
    <div class="edge"></div><div id="pane"></div>
   </div>
-  <div class="go"><p class="how">在筆芯盒上按住，往反方向拖曳再放開。抓中心走直線，抓邊角會甩尾。撞下桌或撞到散架就贏。</p><label class="rules"><input type="checkbox" id="rules" checked><span>啟用隨機課堂規則</span></label><button id="resume" hidden>繼續本局</button><button class="main" id="start">開打！</button></div>
+  <div class="go"><p class="how">在筆芯盒上按住，往反方向拖曳再放開。抓中心走直線，抓邊角會甩尾。撞下桌或散架就淘汰，1 對 1 要淘汰對方三盒。</p><label class="rules"><input type="checkbox" id="rules" checked><span>啟用隨機課堂規則</span></label><button id="resume" hidden>繼續本局</button><button class="main" id="start">開打！</button></div>
  </div></section>
  <section class="veil" id="over" aria-label="比賽結果" hidden><div class="sheet"><div class="mast" aria-hidden="true">筆芯盒大戰</div><canvas id="hero"></canvas><h2></h2><p></p><div class="go"><button class="main" id="again">再戰一場</button><button id="mid" hidden></button><button id="tomenu">換盒養成</button><button id="snapb">拍下這記神球</button></div></div></section>
  <!-- 【戰報圖】 -->
@@ -74,6 +74,9 @@
  <section id="demo" role="dialog" aria-label="技能預覽" hidden><div id="dcov"></div>
   <div class="dtop"><button id="dprev" aria-label="上一款">◀</button><div><small id="dbox"></small><h2 id="dname"></h2><span id="dtag"></span><p id="dsay"></p></div><button id="dnext" aria-label="下一款">▶</button></div><button id="dx" aria-label="關閉預覽">✕</button>
   <div class="dbot"><p id="dtip" role="status"></p><div><button class="gbtn b" id="dre">重播</button><button class="gbtn" id="dtry">自己試一手</button></div></div></section>
+ <!-- 【車輪戰】每局選盒、換人大字與外框 -->
+ <section id="pick" role="dialog" aria-modal="true" aria-label="選擇出戰筆芯盒" hidden></section>
+ <div id="tframe" aria-hidden="true" data-c=""></div><div id="tbig" aria-hidden="true" hidden><b></b><small></small></div>
  <!-- 【短語】線上對戰時右下角的按鈕，和血條旁的對話框 -->
  <div id="emo"><div id="emol" role="group" aria-label="快捷短語" hidden></div><button id="emob" aria-label="快捷短語" aria-expanded="false"><i class="ic" data-i="chat"></i></button></div>
  <div class="say2" id="say0" role="status" hidden></div><div class="say2" id="say1" role="status" hidden></div>
@@ -166,19 +169,20 @@
  <p id="gwait" class="dots" role="status">載入中…</p></div></section>
 <!-- 順序很重要：函式庫 → 數值 → 雲端 → 物理 → 聲音 → 連線 → 遊戲 -->
 <script src="lib/three.min.js?v=5cede9e0"></script>
-<script src="data.js?v=e2ec2552"></script>
+<script src="data.js?v=bf25291c"></script>
 <script src="cloud.js?v=4ba1e183"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
 <script src="paint.js?v=31f458fe"></script><!-- 【手繪】 -->
 <script src="physics.js?v=3225a3e3"></script>
 <script src="audio.js?v=5fddfd18"></script>
-<script src="net.js?v=7991695a"></script><!-- 【線上對戰】 -->
-<script src="game.js?v=3893548d"></script><!-- 對局流程 -->
+<script src="net.js?v=f181c15e"></script><!-- 【線上對戰】 -->
+<script src="game.js?v=3db6e36b"></script><!-- 對局流程 -->
 <script src="comic.js?v=7e84b93d"></script><!-- 漫畫打擊特效：只畫畫面 -->
 <script src="events.js?v=976b6252"></script><!-- 換手時的事件：巨手與大肥鴿 -->
-<script src="ui.js?v=3bec4b1b"></script><!-- 選單與彈窗：技能樹、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="ui.js?v=5feca091"></script><!-- 選單與彈窗：技能樹、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="squad.js?v=aba72322"></script><!-- 3 盒車輪戰：編隊、選盒、殘血繼承、換人大字 -->
 <script src="report.js?v=3df2dbe2"></script><!-- 戰報圖、手機觸控 -->
 <script src="demo.js?v=d6d5f79b"></script><!-- 技能預覽 -->
-<script src="main.js?v=3a4a1f31"></script><!-- 最後載入：每格更新、開機 -->
+<script src="main.js?v=be293bde"></script><!-- 最後載入：每格更新、開機 -->
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>
