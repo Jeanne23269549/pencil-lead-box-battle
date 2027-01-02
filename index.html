@@ -7,17 +7,17 @@
 <title>筆芯盒大戰 3D</title>
 <meta name="claude:search" content="筆芯盒大戰 3D (Pencil Lead Box Battle 3D) is a hand-painted 3D browser game, with brush strokes and ink lines, about flicking mechanical-pencil lead cases across desks from Taiwanese school life. A player picks one of 20 modelled cases, modifies it, then drags back and releases to shoot; losers tumble off the desk to the classroom floor. Nineteen desks with their own rooms, some made of several tables with gaps. Best of three against the computer, on one screen, in 2v2 teams, or online with a friend by room code; similar to desk finger-flick or carrom games.">
 <!-- 【加速】登入畫面要用的先抓；其他的等畫面出來再抓 -->
-<link rel="preload" href="lib/plb-hard.woff2?v=f0749a3c" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="lib/plb-black.woff2?v=1cce64ee" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-hard.woff2?v=f2094c00" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/plb-black.woff2?v=f3d4c23d" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/plb-desk.woff2?v=1c81f017" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/f-desk.webp?v=a4e49761" as="image">
 <link rel="preload" href="img/f-paper.webp?v=2dcb6db4" as="image">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link rel="stylesheet" href="lib/fonts.css?v=6518db80">
+<link rel="stylesheet" href="lib/fonts.css?v=60039f38">
 <link rel="stylesheet" href="style.css?v=3fe6e5f7">
-<link rel="stylesheet" href="paint.css?v=b419072e">
+<link rel="stylesheet" href="paint.css?v=35b05d93">
 <link rel="stylesheet" href="paint-img.css?v=1067cacc">
 <!-- 【線上對戰】PeerJS；加 async，沒有網路時不會卡住本機模式 -->
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -142,6 +142,8 @@
  <!-- 【班級】升班／降班橫幅 -->
  <div id="tierup" role="status" hidden></div>
  <!-- 【收藏庫】開始 -->
+ <!-- 【撞擊特效】預覽 -->
+ <section id="hitp" role="dialog" aria-modal="true" aria-label="撞擊特效預覽" hidden><div class="hpb"><button class="mx" id="hpx" aria-label="關閉">✕</button><h2 id="hpn"></h2><canvas id="hpc"></canvas><p id="hpd"></p><div class="hpf"><button id="hpr">再看一次</button><span id="hpa"></span></div></div></section>
  <!-- 【技能樹】三叉大圖 -->
  <section id="tree" role="dialog" aria-modal="true" aria-label="三叉技能樹" hidden><div class="trw"><div class="tri">
   <header><canvas id="trbox"></canvas><div><h2></h2><p id="trsub"></p></div><p id="trpts"></p><b id="trwal"></b><button id="trrs">洗點重置</button><button class="mx" id="trx" aria-label="關閉">✕</button></header>
@@ -173,21 +175,22 @@
  <p id="gwait" class="dots" role="status">載入中…</p></div></section>
 <!-- 順序很重要：函式庫 → 數值 → 雲端 → 物理 → 聲音 → 連線 → 遊戲 -->
 <script src="lib/three.min.js?v=5cede9e0"></script>
-<script src="data.js?v=c65afd04"></script>
+<script src="data.js?v=35d9bb9e"></script>
 <script src="cloud.js?v=4ba1e183"></script><!-- 【雲端】帳號與存檔；金鑰填在這個檔案 -->
 <script src="paint.js?v=31f458fe"></script><!-- 【手繪】 -->
-<script src="physics.js?v=540e6e65"></script>
-<script src="audio.js?v=5fddfd18"></script>
-<script src="net.js?v=7263d184"></script><!-- 【線上對戰】 -->
-<script src="game.js?v=150cc533"></script><!-- 對局流程 -->
-<script src="comic.js?v=30f1d9b2"></script><!-- 漫畫打擊特效：只畫畫面 -->
+<script src="physics.js?v=dc7e180b"></script>
+<script src="audio.js?v=36f578a7"></script>
+<script src="net.js?v=992b183a"></script><!-- 【線上對戰】 -->
+<script src="game.js?v=ebf692dc"></script><!-- 對局流程 -->
+<script src="comic.js?v=e09552da"></script><!-- 漫畫打擊特效：只畫畫面 -->
+<script src="hitfx.js?v=59dd9470"></script><!-- 撞擊特效：11 種，只畫畫面和放聲音 -->
 <script src="events.js?v=976b6252"></script><!-- 換手時的事件：巨手與大肥鴿 -->
-<script src="ui.js?v=d6704d2c"></script><!-- 選單與彈窗：技能樹、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
+<script src="ui.js?v=30b22d24"></script><!-- 選單與彈窗：技能樹、拉霸機、學生證、補給包、收藏庫、登入畫面 -->
 <script src="tree.js?v=3e0fd01c"></script><!-- 三叉技能樹：枝幹圖、懸浮卡片、升級、洗點 -->
 <script src="squad.js?v=09ad3cac"></script><!-- 3 盒車輪戰：編隊、選盒、殘血繼承、換人大字 -->
 <script src="report.js?v=1f42980d"></script><!-- 戰報圖、手機觸控 -->
 <script src="demo.js?v=c8902ee0"></script><!-- 技能預覽 -->
-<script src="main.js?v=83ba3fd5"></script><!-- 最後載入：每格更新、開機 -->
+<script src="main.js?v=8f11190c"></script><!-- 最後載入：每格更新、開機 -->
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>
